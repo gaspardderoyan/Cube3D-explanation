@@ -1,0 +1,135 @@
+
+<style>
+  .ctrl { display:flex; align-items:center; gap:12px; margin:8px 0 0; font-size:13px; color:var(--color-text-secondary); }
+  .ctrl input[type=range] { flex:1; }
+  .val { min-width:52px; text-align:right; font-family:var(--font-mono); font-size:12px; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; margin:4px 0 0; font-size:12px; color:var(--color-text-secondary); }
+  .legend span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  .leg-dir::before { background:#534AB7; }
+  .leg-plane::before { background:#0F6E56; }
+  .leg-ray::before { background:#D85A30; }
+  .leg-comp::before { background:#854F0B; border:1px dashed #854F0B; background:none; }
+</style>
+<svg id="viz" width="100%" viewBox="0 0 680 420">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrowR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#D85A30" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- Ghost rays for all screen columns -->
+  <g id="ghost-rays" opacity="0.08"></g>
+
+  <!-- Camera plane (full) -->
+  <line id="plane-full" x1="170" y1="160" x2="510" y2="160" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+  <!-- Dir vector: player to plane center -->
+  <line id="dir-line" x1="340" y1="360" x2="340" y2="160" stroke="#534AB7" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- plane * cameraX component (along plane) -->
+  <line id="plane-comp" x1="340" y1="160" x2="340" y2="160" stroke="#854F0B" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+
+  <!-- The active ray -->
+  <line id="ray-line" x1="340" y1="360" x2="340" y2="160" stroke="#D85A30" stroke-width="2.5" marker-end="url(#arrowR)"/>
+
+  <!-- Point on plane -->
+  <circle id="plane-dot" cx="340" cy="160" r="5" fill="#D85A30"/>
+
+  <!-- Player dot -->
+  <circle cx="340" cy="360" r="6" fill="#534AB7"/>
+
+  <!-- Labels -->
+  <text class="ts" x="340" y="392" text-anchor="middle" fill="var(--s)">pos (player)</text>
+
+  <text class="ts" id="lbl-dir" x="322" y="265" text-anchor="end" fill="#534AB7">dir</text>
+
+  <text class="ts" id="lbl-plane-vec" x="340" y="148" text-anchor="middle" fill="#0F6E56">camera plane</text>
+
+  <!-- cameraX position labels on plane -->
+  <text class="ts" x="170" y="178" text-anchor="middle" fill="var(--t)">-1</text>
+  <text class="ts" x="340" y="178" text-anchor="middle" fill="var(--t)">0</text>
+  <text class="ts" x="510" y="178" text-anchor="middle" fill="var(--t)">+1</text>
+
+  <!-- Dynamic label for the point -->
+  <text class="ts" id="lbl-point" x="340" y="140" text-anchor="middle" fill="#D85A30"></text>
+
+  <!-- Formula display -->
+  <text class="th" id="formula" x="340" y="30" text-anchor="middle" fill="var(--p)"></text>
+  <text class="ts" id="formula2" x="340" y="50" text-anchor="middle" fill="var(--s)"></text>
+</svg>
+
+<div class="ctrl">
+  <span>cameraX</span>
+  <input type="range" id="cx-slider" min="-100" max="100" value="33" oninput="update(this.value)">
+  <span class="val" id="cx-val">0.33</span>
+</div>
+<div class="legend">
+  <span class="leg-dir">dir vector</span>
+  <span class="leg-plane">camera plane</span>
+  <span class="leg-ray">rayDir = dir + plane × cameraX</span>
+  <span class="leg-comp">plane × cameraX</span>
+</div>
+
+<script>
+const PX = 340, PY = 360;
+const DIR_LEN = 200;
+const PLANE_HALF = 170;
+const planeY_vis = PY - DIR_LEN;
+
+// Draw ghost rays
+const gh = document.getElementById('ghost-rays');
+for (let i = -10; i <= 10; i++) {
+  const cx = i / 10;
+  const tx = PX + PLANE_HALF * cx;
+  const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('x1', PX);
+  line.setAttribute('y1', PY);
+  line.setAttribute('x2', tx);
+  line.setAttribute('y2', planeY_vis);
+  line.setAttribute('stroke', 'var(--t)');
+  line.setAttribute('stroke-width', '1');
+  gh.appendChild(line);
+}
+
+function update(v) {
+  const cameraX = v / 100;
+  document.getElementById('cx-val').textContent = cameraX.toFixed(2);
+
+  const targetX = PX + PLANE_HALF * cameraX;
+  const targetY = planeY_vis;
+
+  // Ray line
+  const rl = document.getElementById('ray-line');
+  rl.setAttribute('x2', targetX);
+  rl.setAttribute('y2', targetY);
+
+  // Plane component arrow
+  const pc = document.getElementById('plane-comp');
+  pc.setAttribute('x1', PX);
+  pc.setAttribute('x2', targetX);
+  pc.style.display = Math.abs(cameraX) < 0.02 ? 'none' : '';
+
+  // Dot on plane
+  const pd = document.getElementById('plane-dot');
+  pd.setAttribute('cx', targetX);
+
+  // Point label
+  const lbl = document.getElementById('lbl-point');
+  lbl.setAttribute('x', targetX);
+  lbl.textContent = 'cameraX = ' + cameraX.toFixed(2);
+
+  // Formula
+  const f = document.getElementById('formula');
+  f.textContent = 'rayDir = dir + plane × ' + cameraX.toFixed(2);
+
+  const f2 = document.getElementById('formula2');
+  if (Math.abs(cameraX) < 0.02) f2.textContent = '→ ray shoots straight along dir (center of screen)';
+  else if (cameraX > 0) f2.textContent = '→ ray deflected right along the plane';
+  else f2.textContent = '→ ray deflected left along the plane';
+}
+
+update(33);
+</script>
