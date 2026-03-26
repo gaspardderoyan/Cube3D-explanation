@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comprendre le Raycasting 2.5D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #08011C;
+      --bg-subtle: #0E0829;
+      --bg-surface: #140E2E;
+      --text: #FCF9F4;
+      --text-dim: #C2C0B6;
+      --text-muted: #9C9A92;
+
+      /* SVG legacy aliases */
+      --p: #FAF9F5;
+      --s: #C2C0B6;
+      --t: #9C9A92;
+      --b: rgba(222, 220, 209, 0.3);
+
+      /* Interactive widget aliases */
+      --color-text-secondary: var(--s);
+      --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+      /* Accent colors */
+      --purple: #534AB7;
+      --green: #0F6E56;
+      --orange: #D85A30;
+      --red: #E24B4A;
+      --cyan: #8ECAE6;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scrollbar-color: var(--bg-surface) var(--bg);
+    }
+
+    body {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      line-height: 1.75;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 80ch;
+      margin: 0 auto;
+      padding: 5rem 2rem 10rem;
+    }
+
+    /* Typography */
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+      line-height: 1.3;
+    }
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-top: 4rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid rgba(250, 249, 245, 0.06);
+    }
+    h3 {
+      font-size: 1.05rem;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-top: 2.5rem;
+      margin-bottom: 0.75rem;
+    }
+    p {
+      margin-bottom: 1rem;
+      color: var(--text-dim);
+    }
+    .intro {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+    strong { color: var(--text); font-weight: 600; }
+    em { font-style: italic; color: var(--text-dim); }
+
+    code {
+      background: var(--bg-surface);
+      padding: 0.15em 0.4em;
+      border-radius: 3px;
+      font-size: 0.88em;
+      color: var(--orange);
+      font-family: var(--font-mono);
+    }
+
+    ul, ol {
+      margin-bottom: 1rem;
+      padding-left: 1.5rem;
+      color: var(--text-dim);
+    }
+    li { margin-bottom: 0.4rem; }
+    li code { color: var(--orange); }
+
+    .formula {
+      display: block;
+      margin: 1rem 0;
+      padding: 0.75rem 1.25rem;
+      background: var(--bg-surface);
+      border-left: 3px solid var(--purple);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.95rem;
+      color: var(--text);
+      overflow-x: auto;
+    }
+
+    .note {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-bottom: 1rem;
+    }
+
+    /* Diagrams */
+    .diagram {
+      margin: 2rem 0;
+      border: 1px solid rgba(250, 249, 245, 0.06);
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(250, 249, 245, 0.015);
+    }
+    .diagram svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .diagram-caption {
+      padding: 0.6rem 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(250, 249, 245, 0.06);
+    }
+
+    /* Interactive controls */
+    .diagram-controls {
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-top: 1px solid rgba(250, 249, 245, 0.06);
+    }
+    .diagram-controls label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 200px;
+    }
+    .diagram-controls input[type=range] {
+      flex: 1;
+      accent-color: var(--orange);
+    }
+    .diagram-controls .val {
+      min-width: 40px;
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+    .diagram-controls button {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.35rem 0.75rem;
+      background: var(--bg-surface);
+      color: var(--text-dim);
+      border: 1px solid rgba(250, 249, 245, 0.1);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .diagram-controls button:hover {
+      background: rgba(250, 249, 245, 0.08);
+      color: var(--text);
+    }
+
+    /* DDA info panel */
+    .dda-info {
+      padding: 0.5rem 1rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(250, 249, 245, 0.06);
+      min-height: 2rem;
+      line-height: 1.5;
+    }
+    .dda-info span { color: var(--text); }
+
+    /* Ray direction widget styles */
+    .ctrl {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0.75rem 1rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(250, 249, 245, 0.06);
+    }
+    .ctrl input[type=range] { flex: 1; accent-color: var(--orange); }
+    .val { min-width: 52px; text-align: right; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text); }
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 0 1rem 0.75rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .legend span::before {
+      content: '';
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: -1px;
+    }
+    .leg-dir::before { background: #534AB7; }
+    .leg-plane::before { background: #0F6E56; }
+    .leg-ray::before { background: #D85A30; }
+    .leg-comp::before { border: 1px dashed #854F0B; background: none; }
+
+    .ts { font-size: 12px; font-family: var(--font-mono); }
+    .th { font-size: 16px; font-weight: 600; font-family: var(--font-mono); }
+
+    /* Section separator */
+    section { position: relative; }
+    section + section { margin-top: 1rem; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      main { padding: 2rem 1rem 6rem; }
+      h1 { font-size: 1.3rem; }
+      h2 { font-size: 1.1rem; }
+      .legend { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- TITLE -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <h1>Comprendre le Raycasting 2.5D : De la géométrie à l'écran</h1>
+  <p class="intro">Ce document détaille le fonctionnement d'un moteur de raycasting type Wolfenstein 3D. Le raycasting est une technique de rendu qui crée une illusion de 3D à partir d'une carte en 2D en lançant des rayons pour chaque colonne de pixels de l'écran.</p>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- PRÉAMBULE -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="preambule">
+    <h2>Préambule : Le temps figé de la "Game Loop"</h2>
+    <p>Avant de lancer le moindre rayon, il est crucial de comprendre dans quel contexte nous opérons. Le jeu tourne dans une boucle (la <em>Game Loop</em>). À un <strong>instant T précis</strong> (le calcul d'une unique <em>frame</em> ou image), <strong>le temps est figé</strong>. La position du joueur (<code>posX</code>, <code>posY</code>) et les vecteurs définissant sa vision (<code>dirX</code>, <code>dirY</code> et <code>planeX</code>, <code>planeY</code>) sont des constantes absolues.</p>
+    <p class="note">(Note : ce sont toutes des variables continues de type <code>float</code> ou <code>double</code> car le joueur se déplace librement dans le monde, pas de case en case).</p>
+    <p>Pendant toute la durée du rendu de cette image (le balayage de l'écran de gauche à droite), ces valeurs ne changent pas. Ce n'est qu'une fois l'image entièrement dessinée et affichée que le moteur va lire les entrées clavier/souris du joueur et mettre à jour sa position ou sa rotation pour la <em>prochaine</em> itération de la boucle.</p>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- ÉTAPE 1 : CAMÉRA ET RAYONS -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="etape1">
+    <h2>Étape 1 : Préparer la caméra et lancer les rayons</h2>
+    <p>Pour afficher notre vue, nous devons lancer un rayon pour chaque colonne de pixels de notre écran (par exemple, 320 rayons pour une résolution de 320×200).</p>
+
+    <h3>Pourquoi utiliser un "Camera Plane" (Vecteurs) et pas des Angles (Scalaires) ?</h3>
+    <p>L'approche intuitive serait d'utiliser l'angle de vue du joueur (ex: 90°), de définir un champ de vision (FOV, ex: 60°), et de lancer des rayons de 60° à 120°. Pour chaque rayon, on utiliserait la trigonométrie : <code>rayDirX = cos(angle)</code> et <code>rayDirY = sin(angle)</code>.</p>
+    <p><strong>Le problème : Les performances.</strong> Les fonctions trigonométriques (<code>cos</code>, <code>sin</code>) sont très gourmandes en ressources de calcul. Les exécuter des centaines de fois par frame, 60 fois par seconde, était impossible sur les ordinateurs des années 90.</p>
+    <p><strong>La solution : L'algèbre linéaire (Vecteurs).</strong> On définit la vue avec deux vecteurs (composés de variables continues <code>float</code>) :</p>
+
+    <ol>
+      <li>Le vecteur direction <code>dir</code> : Pointe droit devant le joueur.</li>
+      <li>Le vecteur <code>plane</code> (le plan de caméra) : Toujours perpendiculaire à <code>dir</code>, il représente la surface de votre écran dans le monde 2D. Sa longueur détermine le FOV (plus il est long, plus le FOV est large).</li>
+    </ol>
+
+    <!-- DIAGRAM: part1 — Player and Direction -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-p1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        <mask id="imagine-text-gaps-bro1id" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="680" height="340" fill="white"/><rect x="494" y="212.02223205566406" width="32.24270820617676" height="21.755556106567383" fill="black" rx="2"/><rect x="494" y="229.91110229492188" width="113.77777862548828" height="19.111111640930176" fill="black" rx="2"/><rect x="386.9333190917969" y="174.022216796875" width="26.133333206176758" height="21.755556106567383" fill="black" rx="2"/><rect x="349.14373779296875" y="245.91111755371094" width="101.7125015258789" height="19.111111640930176" fill="black" rx="2"/><rect x="307.3668212890625" y="261.9111022949219" width="185.26632690429688" height="19.111111640930176" fill="black" rx="2"/></mask></defs>
+        <g opacity="0.08">
+          <line x1="40" y1="40" x2="40" y2="300" stroke="var(--p)"/><line x1="120" y1="40" x2="120" y2="300" stroke="var(--p)"/><line x1="200" y1="40" x2="200" y2="300" stroke="var(--p)"/><line x1="280" y1="40" x2="280" y2="300" stroke="var(--p)"/><line x1="360" y1="40" x2="360" y2="300" stroke="var(--p)" mask="url(#imagine-text-gaps-bro1id)"/><line x1="440" y1="40" x2="440" y2="300" stroke="var(--p)" mask="url(#imagine-text-gaps-bro1id)"/><line x1="520" y1="40" x2="520" y2="300" stroke="var(--p)" mask="url(#imagine-text-gaps-bro1id)"/><line x1="600" y1="40" x2="600" y2="300" stroke="var(--p)" mask="url(#imagine-text-gaps-bro1id)"/>
+          <line x1="40" y1="40" x2="600" y2="40" stroke="var(--p)"/><line x1="40" y1="120" x2="600" y2="120" stroke="var(--p)"/><line x1="40" y1="200" x2="600" y2="200" stroke="var(--p)"/><line x1="40" y1="300" x2="600" y2="300" stroke="var(--p)"/>
+        </g>
+        <circle cx="480" cy="200" r="8" fill="#534AB7"/>
+        <text x="498" y="228" text-anchor="start" fill="var(--p)" font-size="14" font-weight="500">pos</text>
+        <text x="498" y="244" text-anchor="start" fill="var(--s)" font-size="12">(22, 12) on the map</text>
+        <line x1="480" y1="200" x2="320" y2="200" stroke="#534AB7" stroke-width="2.5" marker-end="url(#arrow-p1)"/>
+        <text x="400" y="190" text-anchor="middle" fill="var(--p)" font-size="14" font-weight="500">dir</text>
+        <text x="400" y="260" text-anchor="middle" fill="var(--s)" font-size="12">dirX = -1, dirY = 0</text>
+        <text x="400" y="276" text-anchor="middle" fill="var(--s)" font-size="12">Player is looking left on the map</text>
+      </svg>
+      <div class="diagram-caption">Le joueur et son vecteur de direction <code>dir</code> sur la carte 2D.</div>
+    </div>
+
+    <!-- DIAGRAM: part2 — Camera Plane -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 380" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-p2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <g opacity="0.08">
+          <line x1="40" y1="40" x2="40" y2="340" stroke="var(--p)"/><line x1="120" y1="40" x2="120" y2="340" stroke="var(--p)"/><line x1="200" y1="40" x2="200" y2="340" stroke="var(--p)"/><line x1="280" y1="40" x2="280" y2="340" stroke="var(--p)"/><line x1="360" y1="40" x2="360" y2="340" stroke="var(--p)"/><line x1="440" y1="40" x2="440" y2="340" stroke="var(--p)"/><line x1="520" y1="40" x2="520" y2="340" stroke="var(--p)"/><line x1="600" y1="40" x2="600" y2="340" stroke="var(--p)"/>
+          <line x1="40" y1="40" x2="600" y2="40" stroke="var(--p)"/><line x1="40" y1="120" x2="600" y2="120" stroke="var(--p)"/><line x1="40" y1="200" x2="600" y2="200" stroke="var(--p)"/><line x1="40" y1="280" x2="600" y2="280" stroke="var(--p)"/><line x1="40" y1="340" x2="600" y2="340" stroke="var(--p)"/>
+        </g>
+        <circle cx="480" cy="200" r="8" fill="#534AB7"/>
+        <text x="498" y="208" text-anchor="start" fill="var(--s)" font-size="12">pos</text>
+        <line x1="480" y1="200" x2="320" y2="200" stroke="#534AB7" stroke-width="2.5" marker-end="url(#arrow-p2)"/>
+        <text x="400" y="190" text-anchor="middle" fill="var(--p)" font-size="14" font-weight="500">dir</text>
+        <line x1="320" y1="95" x2="320" y2="305" stroke="#0F6E56" stroke-width="2.5"/>
+        <line x1="320" y1="200" x2="320" y2="305" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-p2)"/>
+        <circle cx="320" cy="95" r="4" fill="#0F6E56"/><circle cx="320" cy="305" r="4" fill="#0F6E56"/>
+        <circle cx="320" cy="200" r="5" fill="var(--p)"/>
+        <text x="308" y="78" text-anchor="end" fill="var(--p)" font-size="14" font-weight="500">pos + dir - plane</text>
+        <text x="308" y="320" text-anchor="end" fill="var(--p)" font-size="14" font-weight="500">pos + dir + plane</text>
+        <text x="335" y="255" text-anchor="start" fill="var(--s)" font-size="12">plane vector</text>
+        <text x="335" y="270" text-anchor="start" fill="var(--s)" font-size="12">(0, 0.66)</text>
+        <polyline points="330,200 330,210 320,210" fill="none" stroke="var(--s)" stroke-width="1"/>
+        <text x="340" y="355" text-anchor="middle" fill="var(--s)" font-size="12">The plane is always perpendicular to dir. Its length (0.66) controls the FOV.</text>
+      </svg>
+      <div class="diagram-caption">Le plan de caméra (<code>plane</code>) perpendiculaire à <code>dir</code>. Sa longueur contrôle le champ de vision.</div>
+    </div>
+
+    <!-- DIAGRAM: schema1 — Complete Camera Setup with FOV -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 400" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-s1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        <mask id="imagine-text-gaps-r210bp" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="680" height="400" fill="white"/><rect x="496" y="212.39987182617188" width="32.19573783874512" height="20.62239646911621" fill="black" rx="2"/><rect x="496" y="230.2887725830078" width="80.43964385986328" height="18.35570526123047" fill="black" rx="2"/><rect x="372.2254333496094" y="172.3998565673828" width="25.54914093017578" height="20.62239646911621" fill="black" rx="2"/><rect x="334.5918884277344" y="208.2887725830078" width="100.81624603271484" height="18.35570526123047" fill="black" rx="2"/><rect x="170.85321044921875" y="66.28877258300781" width="101.14680480957031" height="18.35570526123047" fill="black" rx="2"/><rect x="188.50270080566406" y="51.28876876831055" width="83.497314453125" height="18.35570526123047" fill="black" rx="2"/><rect x="168.95249938964844" y="310.28875732421875" width="103.04751586914062" height="18.35570526123047" fill="black" rx="2"/><rect x="186.60789489746094" y="325.2887878417969" width="85.39212799072266" height="18.35570526123047" fill="black" rx="2"/><rect x="291" y="244.39987182617188" width="44.107669830322266" height="20.62239646911621" fill="black" rx="2"/><rect x="291" y="262.28875732421875" width="150.701171875" height="18.35570526123047" fill="black" rx="2"/><rect x="351.8922424316406" y="121.28876495361328" width="136.215576171875" height="18.35570526123047" fill="black" rx="2"/><rect x="400.0623474121094" y="136.2887725830078" width="39.87533187866211" height="18.35570526123047" fill="black" rx="2"/><rect x="192.16836547851562" y="181.2887725830078" width="79.83164978027344" height="18.35570526123047" fill="black" rx="2"/></mask></defs>
+        <g opacity="0.05">
+          <line x1="40" y1="40" x2="40" y2="360" stroke="var(--p)" stroke-width="0.5"/><line x1="120" y1="40" x2="120" y2="360" stroke="var(--p)" stroke-width="0.5"/><line x1="200" y1="40" x2="200" y2="360" stroke="var(--p)" stroke-width="0.5" mask="url(#imagine-text-gaps-r210bp)"/><line x1="280" y1="40" x2="280" y2="360" stroke="var(--p)" stroke-width="0.5"/><line x1="360" y1="40" x2="360" y2="360" stroke="var(--p)" stroke-width="0.5" mask="url(#imagine-text-gaps-r210bp)"/><line x1="440" y1="40" x2="440" y2="360" stroke="var(--p)" stroke-width="0.5" mask="url(#imagine-text-gaps-r210bp)"/><line x1="520" y1="40" x2="520" y2="360" stroke="var(--p)" stroke-width="0.5" mask="url(#imagine-text-gaps-r210bp)"/><line x1="600" y1="40" x2="600" y2="360" stroke="var(--p)" stroke-width="0.5"/>
+          <line x1="40" y1="40" x2="600" y2="40" stroke="var(--p)" stroke-width="0.5"/><line x1="40" y1="120" x2="600" y2="120" stroke="var(--p)" stroke-width="0.5"/><line x1="40" y1="200" x2="600" y2="200" stroke="var(--p)" stroke-width="0.5"/><line x1="40" y1="280" x2="600" y2="280" stroke="var(--p)" stroke-width="0.5" mask="url(#imagine-text-gaps-r210bp)"/><line x1="40" y1="360" x2="600" y2="360" stroke="var(--p)" stroke-width="0.5"/>
+        </g>
+        <path d="M480,200 L280,90 L280,310 Z" fill="#D85A30" opacity="0.04" stroke="none"/>
+        <line x1="480" y1="200" x2="280" y2="90" stroke="#D85A30" stroke-width="0.5" stroke-dasharray="4 4" opacity="0.3" mask="url(#imagine-text-gaps-r210bp)"/>
+        <line x1="480" y1="200" x2="280" y2="310" stroke="#D85A30" stroke-width="0.5" stroke-dasharray="4 4" opacity="0.3" mask="url(#imagine-text-gaps-r210bp)"/>
+        <circle cx="480" cy="200" r="9" fill="#534AB7"/>
+        <text x="500" y="228" text-anchor="start" fill="var(--p)" font-size="14" font-weight="500">pos</text>
+        <text x="500" y="244" text-anchor="start" fill="var(--s)" font-size="12">(posX, posY)</text>
+        <line x1="480" y1="200" x2="282" y2="200" stroke="#534AB7" stroke-width="2.5" marker-end="url(#arrow-s1)"/>
+        <text x="385" y="188" text-anchor="middle" fill="var(--p)" font-size="14" font-weight="500">dir</text>
+        <text x="385" y="222" text-anchor="middle" fill="var(--s)" font-size="12">(-1, 0) — |dir| = 1</text>
+        <line x1="280" y1="90" x2="280" y2="310" stroke="#0F6E56" stroke-width="2.5"/>
+        <line x1="280" y1="200" x2="280" y2="308" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-s1)"/>
+        <circle cx="280" cy="200" r="4" fill="var(--p)"/>
+        <circle cx="280" cy="90" r="4" fill="#0F6E56"/><circle cx="280" cy="310" r="4" fill="#0F6E56"/>
+        <polyline points="292,200 292,212 280,212" fill="none" stroke="var(--s)" stroke-width="1"/>
+        <text x="268" y="80" text-anchor="end" fill="var(--s)" font-size="12">pos + dir - plane</text>
+        <text x="268" y="65" text-anchor="end" fill="var(--t)" font-size="12">cameraX = -1</text>
+        <text x="268" y="324" text-anchor="end" fill="var(--s)" font-size="12">pos + dir + plane</text>
+        <text x="268" y="339" text-anchor="end" fill="var(--t)" font-size="12">cameraX = +1</text>
+        <text x="295" y="260" text-anchor="start" fill="var(--p)" font-size="14" font-weight="500">plane</text>
+        <text x="295" y="276" text-anchor="start" fill="var(--s)" font-size="12">(0, 0.66) — |plane| = 0.66</text>
+        <text x="420" y="135" text-anchor="middle" fill="var(--s)" font-size="12">FOV = 2 × atan(0.66/1)</text>
+        <text x="420" y="150" text-anchor="middle" fill="var(--s)" font-size="12">≈ 66°</text>
+        <text x="268" y="195" text-anchor="end" fill="var(--t)" font-size="12">cameraX = 0</text>
+      </svg>
+      <div class="diagram-caption">Vue complète : position, direction, plan de caméra et cône de vision (FOV ≈ 66°).</div>
+    </div>
+
+    <h3>La multiplication scalaire : <code>plane * cameraX</code></h3>
+    <p>Pour lancer un rayon, on balaie l'écran pixel par pixel sur l'axe X. On utilise un index <code>x</code> (une variable discrète, <code>int</code>, allant de <code>0</code> à <code>screenWidth - 1</code>).</p>
+    <p>On convertit ce pixel discret <code>x</code> en une coordonnée spatiale normalisée appelée <code>cameraX</code>. <strong><code>cameraX</code> est un nombre à virgule flottante</strong> (<code>float</code> ou <code>double</code>, donc une variable continue), qui va de <code>-1.0</code> (bord gauche de l'écran) à <code>+1.0</code> (bord droit), en passant par <code>0.0</code> (centre).</p>
+    <p>Pour trouver la direction exacte du rayon pour cette colonne <code>x</code>, on fait :</p>
+    <code class="formula">RayDir = dir + (plane * cameraX)</code>
+    <p>Que fait <code>plane * cameraX</code> ? C'est une <strong>multiplication par un scalaire</strong> (un nombre flottant). On prend le vecteur <code>plane</code> et on le met à l'échelle de façon continue :</p>
+    <ul>
+      <li>Si on est au centre de l'écran (<code>cameraX = 0.0</code>) : <code>plane * 0.0 = 0.0</code>. Le rayon part exactement dans la direction <code>dir</code>.</li>
+      <li>Si on est tout à droite (<code>cameraX = 1.0</code>) : on ajoute l'intégralité du vecteur <code>plane</code> à <code>dir</code>.</li>
+      <li>Si on est à mi-chemin à gauche (<code>cameraX = -0.5</code>) : on inverse le sens du vecteur <code>plane</code> (à cause du <code>-</code>) et on réduit sa longueur de moitié.</li>
+    </ul>
+    <p>On utilise ainsi une <em>portion</em> du plan pour cibler un point précis de l'écran virtuel. On vient de calculer la direction de notre rayon sans utiliser un seul sinus ou cosinus !</p>
+
+    <!-- DIAGRAM: part3 — cameraX Mapping -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 460" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-p3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <rect x="120" y="30" width="440" height="36" rx="6" fill="none" stroke="var(--b)" stroke-width="1"/>
+        <text x="340" y="22" text-anchor="middle" fill="var(--p)" font-size="14" font-weight="500">Screen (w = 10 pixels)</text>
+        <rect x="120" y="30" width="44" height="36" fill="#D85A30" opacity="0.15" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="164" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="208" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="252" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="296" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="340" y="30" width="44" height="36" fill="#D85A30" opacity="0.15" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="384" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="428" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="472" y="30" width="44" height="36" fill="#D85A30" opacity="0.08" stroke="var(--b)" stroke-width="0.5"/>
+        <rect x="516" y="30" width="44" height="36" fill="#D85A30" opacity="0.15" stroke="var(--b)" stroke-width="0.5"/>
+        <text x="142" y="52" text-anchor="middle" fill="var(--s)" font-size="12">0</text>
+        <text x="186" y="52" text-anchor="middle" fill="var(--t)" font-size="12">1</text>
+        <text x="230" y="52" text-anchor="middle" fill="var(--t)" font-size="12">2</text>
+        <text x="274" y="52" text-anchor="middle" fill="var(--t)" font-size="12">3</text>
+        <text x="318" y="52" text-anchor="middle" fill="var(--t)" font-size="12">4</text>
+        <text x="362" y="52" text-anchor="middle" fill="var(--s)" font-size="12">5</text>
+        <text x="406" y="52" text-anchor="middle" fill="var(--t)" font-size="12">6</text>
+        <text x="450" y="52" text-anchor="middle" fill="var(--t)" font-size="12">7</text>
+        <text x="494" y="52" text-anchor="middle" fill="var(--t)" font-size="12">8</text>
+        <text x="538" y="52" text-anchor="middle" fill="var(--s)" font-size="12">9</text>
+        <line x1="142" y1="66" x2="142" y2="280" stroke="#D85A30" stroke-width="0.5" stroke-dasharray="3 4" opacity="0.4"/>
+        <line x1="362" y1="66" x2="362" y2="280" stroke="#D85A30" stroke-width="0.5" stroke-dasharray="3 4" opacity="0.4"/>
+        <line x1="538" y1="66" x2="538" y2="280" stroke="#D85A30" stroke-width="0.5" stroke-dasharray="3 4" opacity="0.4"/>
+        <line x1="120" y1="280" x2="582" y2="280" stroke="#0F6E56" stroke-width="2.5"/>
+        <circle cx="142" cy="280" r="5" fill="#D85A30"/><circle cx="186" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="230" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="274" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="318" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="362" cy="280" r="5" fill="#D85A30"/><circle cx="406" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="450" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="494" cy="280" r="4" fill="#D85A30" opacity="0.6"/><circle cx="538" cy="280" r="5" fill="#D85A30"/>
+        <text x="142" y="300" text-anchor="middle" fill="#D85A30" font-size="12">-1.0</text>
+        <text x="186" y="312" text-anchor="middle" fill="var(--t)" font-size="12">-0.8</text>
+        <text x="230" y="300" text-anchor="middle" fill="var(--t)" font-size="12">-0.6</text>
+        <text x="274" y="312" text-anchor="middle" fill="var(--t)" font-size="12">-0.4</text>
+        <text x="318" y="300" text-anchor="middle" fill="var(--t)" font-size="12">-0.2</text>
+        <text x="362" y="312" text-anchor="middle" fill="#D85A30" font-size="12">0.0</text>
+        <text x="406" y="300" text-anchor="middle" fill="var(--t)" font-size="12">0.2</text>
+        <text x="450" y="312" text-anchor="middle" fill="var(--t)" font-size="12">0.4</text>
+        <text x="494" y="300" text-anchor="middle" fill="var(--t)" font-size="12">0.6</text>
+        <text x="538" y="312" text-anchor="middle" fill="#D85A30" font-size="12">0.8</text>
+        <text x="340" y="340" text-anchor="middle" fill="var(--s)" font-size="12">↑ cameraX values (output of 2 * x / w - 1)</text>
+        <g>
+          <rect x="140" y="370" width="400" height="68" rx="8" fill="rgb(68, 68, 65)" stroke="rgb(180, 178, 169)" stroke-width="0.5"/>
+          <text x="340" y="394" text-anchor="middle" fill="rgb(211, 209, 199)" font-size="14" font-weight="500">Step 1: screen → plane (no vectors yet)</text>
+          <text x="340" y="414" text-anchor="middle" fill="rgb(180, 178, 169)" font-size="12">cameraX = 2 * x / w - 1</text>
+          <text x="340" y="430" text-anchor="middle" fill="rgb(180, 178, 169)" font-size="12">Each pixel gets a position on the plane from -1 to ~+1</text>
+        </g>
+        <text x="82" y="284" text-anchor="end" fill="var(--p)" font-size="14" font-weight="500">plane</text>
+      </svg>
+      <div class="diagram-caption">Correspondance entre les pixels de l'écran (discret) et les coordonnées <code>cameraX</code> (continu) sur le plan de caméra.</div>
+    </div>
+
+    <!-- DIAGRAM: Interactive Ray Direction Widget -->
+    <div class="diagram" id="ray-dir-widget">
+      <svg id="viz" width="100%" viewBox="0 0 680 420">
+        <defs>
+          <marker id="arrow-viz" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arrowR-viz" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#D85A30" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <g id="ghost-rays" opacity="0.08"></g>
+        <line id="plane-full" x1="170" y1="160" x2="510" y2="160" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <line id="dir-line" x1="340" y1="360" x2="340" y2="160" stroke="#534AB7" stroke-width="2" marker-end="url(#arrow-viz)"/>
+        <line id="plane-comp" x1="340" y1="160" x2="340" y2="160" stroke="#854F0B" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-viz)"/>
+        <line id="ray-line" x1="340" y1="360" x2="340" y2="160" stroke="#D85A30" stroke-width="2.5" marker-end="url(#arrowR-viz)"/>
+        <circle id="plane-dot" cx="340" cy="160" r="5" fill="#D85A30"/>
+        <circle cx="340" cy="360" r="6" fill="#534AB7"/>
+        <text class="ts" x="340" y="392" text-anchor="middle" fill="var(--s)">pos (player)</text>
+        <text class="ts" id="lbl-dir" x="322" y="265" text-anchor="end" fill="#534AB7">dir</text>
+        <text class="ts" id="lbl-plane-vec" x="340" y="148" text-anchor="middle" fill="#0F6E56">camera plane</text>
+        <text class="ts" x="170" y="178" text-anchor="middle" fill="var(--t)">-1</text>
+        <text class="ts" x="340" y="178" text-anchor="middle" fill="var(--t)">0</text>
+        <text class="ts" x="510" y="178" text-anchor="middle" fill="var(--t)">+1</text>
+        <text class="ts" id="lbl-point" x="340" y="140" text-anchor="middle" fill="#D85A30"></text>
+        <text class="th" id="formula" x="340" y="30" text-anchor="middle" fill="var(--p)"></text>
+        <text class="ts" id="formula2" x="340" y="50" text-anchor="middle" fill="var(--s)"></text>
+      </svg>
+      <div class="ctrl">
+        <span>cameraX</span>
+        <input type="range" id="cx-slider" min="-100" max="100" value="33" oninput="updateRayDir(this.value)">
+        <span class="val" id="cx-val">0.33</span>
+      </div>
+      <div class="legend">
+        <span class="leg-dir">dir vector</span>
+        <span class="leg-plane">camera plane</span>
+        <span class="leg-ray">rayDir = dir + plane × cameraX</span>
+        <span class="leg-comp">plane × cameraX</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- ÉTAPE 2 : FISHEYE -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="etape2">
+    <h2>Étape 2 : L'introduction du "Fisheye" (Effet œil de poisson)</h2>
+    <p>C'est précisément cette méthode de fanning (l'éventail de rayons créé par <code>dir + plane * cameraX</code>) qui <strong>introduit le problème du fisheye</strong>.</p>
+    <p>Imaginez le joueur face à un mur parfaitement droit.</p>
+    <ul>
+      <li>Le rayon central (<code>cameraX = 0.0</code>) part tout droit et touche le mur à une distance <em>D</em>.</li>
+      <li>Les rayons sur les bords (<code>cameraX = -1.0</code> ou <code>1.0</code>) partent en diagonale. Pour toucher ce même mur droit, ils doivent parcourir physiquement une distance plus longue (l'hypoténuse d'un triangle).</li>
+    </ul>
+    <p>Si nous utilisions cette "vraie" distance (la distance euclidienne) pour dessiner nos murs, les murs sur les bords de l'écran nous paraîtraient plus éloignés. Un mur plat apparaîtrait alors bombé ou sphérique. C'est l'effet fisheye.</p>
+
+    <!-- DIAGRAM: Fisheye Problem -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 480" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-s2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        <mask id="imagine-text-gaps-93ibxe" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="680" height="480" fill="white"/><rect x="47.893646240234375" y="214.02210998535156" width="64.10634994506836" height="21.75569725036621" fill="black" rx="2"/><rect x="58.076019287109375" y="231.9110107421875" width="53.92397689819336" height="19.111231803894043" fill="black" rx="2"/><rect x="532" y="225.91102600097656" width="28.594955444335938" height="19.111231803894043" fill="black" rx="2"/><rect x="458.3529052734375" y="207.91102600097656" width="23.29421901702881" height="19.111231803894043" fill="black" rx="2"/><rect x="294.8602600097656" y="203.9110107421875" width="90.27947998046875" height="19.111231803894043" fill="black" rx="2"/><rect x="330.17279052734375" y="127.91102600097656" width="79.65438842773438" height="19.111231803894043" fill="black" rx="2"/><rect x="330.17279052734375" y="317.9110107421875" width="79.65438842773438" height="19.111231803894043" fill="black" rx="2"/><rect x="23.37632179260254" y="315.9110107421875" width="60.62368392944336" height="19.111231803894043" fill="black" rx="2"/><rect x="0.7751059532165527" y="330.9110107421875" width="83.22489929199219" height="19.111231803894043" fill="black" rx="2"/><rect x="23.20513916015625" y="345.9110107421875" width="60.794864654541016" height="19.111231803894043" fill="black" rx="2"/><rect x="10.608511924743652" y="360.9110107421875" width="73.39149475097656" height="19.111231803894043" fill="black" rx="2"/><rect x="294.6271057128906" y="432.0221252441406" width="90.74579620361328" height="21.75569725036621" fill="black" rx="2"/><rect x="144.61270141601562" y="449.9110107421875" width="390.77459716796875" height="19.111231803894043" fill="black" rx="2"/></mask></defs>
+        <line x1="160" y1="40" x2="160" y2="420" stroke="var(--p)" stroke-width="4" opacity="0.2"/>
+        <rect x="120" y="40" width="40" height="380" fill="var(--p)" opacity="0.04"/>
+        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500">Mur plat</text>
+        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12">(réalité)</text>
+        <circle cx="520" cy="230" r="8" fill="#534AB7"/>
+        <text x="536" y="240" text-anchor="start" fill="var(--s)" font-size="12">pos</text>
+        <line x1="520" y1="230" x2="420" y2="230" stroke="#534AB7" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-s2)"/>
+        <text x="470" y="222" text-anchor="middle" fill="var(--s)" font-size="12">dir</text>
+        <line x1="520" y1="230" x2="160" y2="230" stroke="#0F6E56" stroke-width="2" marker-end="url(#arrow-s2)"/>
+        <circle cx="160" cy="230" r="5" fill="#0F6E56"/>
+        <text x="340" y="218" text-anchor="middle" fill="var(--s)" font-size="12">D centre = 360</text>
+        <line x1="520" y1="230" x2="160" y2="100" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-s2)" mask="url(#imagine-text-gaps-93ibxe)"/>
+        <circle cx="160" cy="100" r="4" fill="#E24B4A"/>
+        <text x="370" y="142" text-anchor="middle" fill="var(--s)" font-size="12">D bord = 390</text>
+        <line x1="520" y1="230" x2="160" y2="360" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-s2)"/>
+        <circle cx="160" cy="360" r="4" fill="#E24B4A"/>
+        <text x="370" y="332" text-anchor="middle" fill="var(--s)" font-size="12">D bord = 390</text>
+        <line x1="520" y1="230" x2="160" y2="165" stroke="#F09595" stroke-width="1" opacity="0.5" mask="url(#imagine-text-gaps-93ibxe)"/>
+        <circle cx="160" cy="165" r="3" fill="#F09595" opacity="0.6"/>
+        <line x1="520" y1="230" x2="160" y2="295" stroke="#F09595" stroke-width="1" opacity="0.5"/>
+        <circle cx="160" cy="295" r="3" fill="#F09595" opacity="0.6"/>
+        <path d="M160,100 Q110,230 160,360" fill="none" stroke="#E24B4A" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="80" y="330" text-anchor="end" fill="var(--s)" font-size="12">Ce que le</text>
+        <text x="80" y="345" text-anchor="end" fill="var(--s)" font-size="12">joueur « voit »</text>
+        <text x="80" y="360" text-anchor="end" fill="var(--s)" font-size="12">avec dist.</text>
+        <text x="80" y="375" text-anchor="end" fill="var(--s)" font-size="12">euclidienne</text>
+        <line x1="83" y1="340" x2="118" y2="310" stroke="var(--t)" stroke-width="0.5" stroke-dasharray="2 2" mask="url(#imagine-text-gaps-93ibxe)"/>
+        <g>
+          <rect x="60" y="430" width="560" height="40" rx="8" fill="rgb(113, 43, 19)" stroke="rgb(240, 153, 123)" stroke-width="0.5"/>
+          <text x="340" y="448" text-anchor="middle" fill="rgb(245, 196, 179)" font-size="14" font-weight="500">Le problème</text>
+          <text x="340" y="464" text-anchor="middle" fill="rgb(240, 153, 123)" font-size="11">Bords plus loin → mur rendu plus petit aux extrémités → effet bombé</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">L'effet fisheye : les rayons diagonaux parcourent une distance euclidienne plus grande, déformant le mur plat.</div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- ÉTAPE 3 : DDA -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="etape3">
+    <h2>Étape 3 : L'algorithme DDA (Chercher l'impact)</h2>
+    <p>Maintenant que nous avons la direction du rayon (<code>rayDirX</code>, <code>rayDirY</code>), nous devons avancer dans la carte (une grille 2D) pour trouver le premier mur. Nous utilisons le <strong>DDA (Digital Differential Analyzer)</strong>. Plutôt que d'avancer pas à pas (ce qui serait lent et imprécis), le DDA "saute" directement d'une intersection de la grille à la suivante.</p>
+    <p>Ici, la distinction entre continu et discret est primordiale, car on fait le pont entre un rayon géométrique (continu) et une grille de carte (discrète).</p>
+
+    <h3>Les variables du DDA</h3>
+    <p><strong>Inputs (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
+    <ul>
+      <li><code>playerPosX</code>, <code>playerPosY</code> : Position de départ exacte.</li>
+      <li><code>rayDirX</code>, <code>rayDirY</code> : Vecteur de direction du rayon.</li>
+    </ul>
+    <p><strong>Variables internes de progression (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
+    <ul>
+      <li><code>deltaDistX</code>, <code>deltaDistY</code> : La distance physique qu'un rayon doit parcourir pour traverser exactement <em>une</em> case entière de la grille en X ou en Y. Calculé via : <code>abs(1 / rayDirX)</code>.</li>
+      <li><code>sideDistX</code>, <code>sideDistY</code> : La distance physique que le rayon doit parcourir depuis sa position actuelle pour atteindre la <em>prochaine</em> ligne verticale (X) ou horizontale (Y) de la grille.</li>
+    </ul>
+    <p><strong>Variables de grille (Espace discret — <code>int</code>) :</strong></p>
+    <ul>
+      <li><code>mapX</code>, <code>mapY</code> : Les coordonnées strictes de la case de la grille où se trouve le rayon actuellement. (ex: la position <code>3.74</code> devient la case <code>3</code>).</li>
+      <li><code>stepX</code>, <code>stepY</code> : La direction du pas sur la grille (+1 ou -1). Si <code>rayDirX</code> est positif, on avance vers la droite sur l'index de la grille (<code>stepX = 1</code>), sinon vers la gauche (<code>stepX = -1</code>).</li>
+    </ul>
+    <p><strong>Outputs (Ce que le DDA va nous donner — Espace discret — <code>int</code>) :</strong></p>
+    <ul>
+      <li><code>mapX</code>, <code>mapY</code> : L'index de la case du tableau (la <em>map</em>) contenant le mur touché.</li>
+      <li><code>side</code> : Un booléen ou entier (0 ou 1) indiquant si on a touché un côté vertical (mur Ouest/Est) ou horizontal (mur Nord/Sud).</li>
+    </ul>
+
+    <h3>La boucle algorithmique</h3>
+    <p>Le code boucle tant qu'il n'a pas touché de mur (<code>hit == 0</code>) :</p>
+    <ol>
+      <li><strong>Comparaison (<code>float</code>) :</strong> On regarde quelle est la prochaine ligne de grille la plus proche physiquement : <code>sideDistX</code> ou <code>sideDistY</code> ?</li>
+      <li><strong>Saut (mélange <code>float</code> et <code>int</code>) :</strong> On saute vers la plus proche.
+        <ul>
+          <li><em>Si <code>sideDistX</code> est plus petit</em> : Le rayon touche une ligne verticale en premier. On ajoute <code>deltaDistX</code> à <code>sideDistX</code> (continu), on avance l'index <code>mapX</code> d'un <code>stepX</code> (discret), et on note <code>side = 0</code> (discret).</li>
+          <li><em>Sinon</em> : Le rayon touche une ligne horizontale. On ajoute <code>deltaDistY</code> à <code>sideDistY</code> (continu), on avance <code>mapY</code> d'un <code>stepY</code> (discret), et on note <code>side = 1</code> (discret).</li>
+        </ul>
+      </li>
+      <li><strong>Vérification (<code>int</code>) :</strong> On regarde dans notre tableau de carte (la map) à l'index entier <code>[mapX][mapY]</code>. Y a-t-il un mur (> 0) ? Si oui, on passe <code>hit = 1</code>, la boucle s'arrête.</li>
+    </ol>
+
+    <!-- DIAGRAM: Interactive DDA Canvas -->
+    <div class="diagram" id="dda-diagram">
+      <canvas id="dda-canvas" style="width:100%; height:460px;"></canvas>
+      <div class="dda-info" id="dda-info">Cliquez sur <strong>Prochaine étape</strong> pour avancer dans l'algorithme DDA pas à pas.</div>
+      <div class="diagram-controls">
+        <label>Angle du rayon :
+          <input type="range" id="dda-angle" min="0" max="360" value="62" oninput="ddaUpdateAngle(this.value)">
+          <span class="val" id="dda-angle-val">62°</span>
+        </label>
+        <button id="dda-step-btn" onclick="ddaNextStep()">Prochaine étape</button>
+        <button onclick="ddaReset()">Recommencer</button>
+        <button onclick="ddaAutoPlay()">▶ Auto</button>
+      </div>
+      <div class="diagram-caption">Mécanique du DDA : le rayon saute d'intersection en intersection. <span style="color:#8ECAE6">■</span> pas en X, <span style="color:#D85A30">■</span> pas en Y, <span style="color:#E24B4A">■</span> mur touché.</div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- ÉTAPE 4 : CORRECTION FISHEYE -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="etape4">
+    <h2>Étape 4 : La correction du Fisheye</h2>
+    <p>Le DDA vient de s'arrêter. Nous savons exactement <em>quelle</em> case entière a été touchée (<code>mapX</code>, <code>mapY</code>) et sur <em>quel</em> côté (<code>side</code>). <strong>C'est à ce moment précis que nous allons corriger le fisheye.</strong></p>
+    <p>Plutôt que de calculer la longueur réelle (euclidienne) du rayon depuis le joueur jusqu'au mur, nous allons calculer la <strong>distance perpendiculaire</strong> (Perpendicular Wall Distance). C'est la distance projetée sur le vecteur de direction de la caméra (<code>dir</code>), annulant l'éventail causé par le <code>plane</code>.</p>
+    <p>On utilise la formule analytique suivante (si on a touché un côté X, <code>side == 0</code>) :</p>
+    <code class="formula">perpWallDist = (mapX - playerPosX + (1 - stepX) / 2) / rayDirX</code>
+    <p class="note">(Une formule similaire avec Y est utilisée si <code>side == 1</code>).</p>
+    <p><strong>Pourquoi ça marche ?</strong> Cette formule repasse dans le monde continu (<code>float</code>). Elle ne calcule pas la longueur de la ligne diagonale. Elle compte le nombre exact d'intersections de grille (les <code>int</code>) franchies, projette cette valeur sur l'axe X (ou Y) continu, puis la re-projette dans la direction de la caméra en divisant par <code>rayDirX</code>. Le résultat est une distance physique (<code>float</code>) parfaitement "droite", comme si le mur était mesuré par le rayon central de l'écran, peu importe où le rayon a tapé. Le fisheye est annulé.</p>
+
+    <!-- DIAGRAM: Perpendicular Distance Correction -->
+    <div class="diagram">
+      <svg width="100%" viewBox="0 0 680 530" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-perp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- Wall -->
+        <line x1="160" y1="40" x2="160" y2="420" stroke="var(--p)" stroke-width="4" opacity="0.2"/>
+        <rect x="120" y="40" width="40" height="380" fill="var(--p)" opacity="0.04"/>
+        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500">Mur plat</text>
+        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12">(réalité)</text>
+
+        <!-- Player -->
+        <circle cx="520" cy="230" r="8" fill="#534AB7"/>
+        <text x="536" y="240" text-anchor="start" fill="var(--s)" font-size="12">pos</text>
+
+        <!-- Dir vector (full line from player to wall at y=230) -->
+        <line x1="520" y1="230" x2="160" y2="230" stroke="#534AB7" stroke-width="1" stroke-dasharray="6 3" opacity="0.4"/>
+        <text x="470" y="222" text-anchor="middle" fill="var(--s)" font-size="12">dir</text>
+
+        <!-- Center ray (green) -->
+        <line x1="520" y1="230" x2="162" y2="230" stroke="#0F6E56" stroke-width="2" marker-end="url(#arrow-perp)"/>
+        <circle cx="160" cy="230" r="5" fill="#0F6E56"/>
+
+        <!-- Top ray -->
+        <line x1="520" y1="230" x2="162" y2="100" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-perp)" opacity="0.7"/>
+        <circle cx="160" cy="100" r="4" fill="#E24B4A"/>
+
+        <!-- Bottom ray -->
+        <line x1="520" y1="230" x2="162" y2="360" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-perp)" opacity="0.7"/>
+        <circle cx="160" cy="360" r="4" fill="#E24B4A"/>
+
+        <!-- === PERPENDICULAR PROJECTION LINES === -->
+        <!-- From top impact (160,100) perpendicular down to dir axis (160,230) -->
+        <line x1="160" y1="100" x2="160" y2="230" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.8"/>
+        <!-- From bottom impact (160,360) perpendicular up to dir axis (160,230) -->
+        <line x1="160" y1="360" x2="160" y2="230" stroke="#0F6E56" stroke-width="1.5" stroke-dasharray="5 4" opacity="0.8"/>
+
+        <!-- Green dots where projections meet dir -->
+        <circle cx="160" cy="230" r="7" fill="none" stroke="#0F6E56" stroke-width="2"/>
+
+        <!-- perpWallDist measurement line -->
+        <line x1="160" y1="260" x2="520" y2="260" stroke="#0F6E56" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
+        <text x="340" y="278" text-anchor="middle" fill="#0F6E56" font-size="13" font-weight="500">perpWallDist = 360</text>
+        <text x="340" y="295" text-anchor="middle" fill="var(--t)" font-size="11">identique pour les 3 rayons !</text>
+
+        <!-- Right-angle indicators -->
+        <rect x="160" y="218" width="10" height="10" fill="none" stroke="#0F6E56" stroke-width="0.8" opacity="0.6"/>
+        <rect x="148" y="100" width="10" height="10" fill="none" stroke="#0F6E56" stroke-width="0.8" opacity="0.6"/>
+        <rect x="148" y="350" width="10" height="10" fill="none" stroke="#0F6E56" stroke-width="0.8" opacity="0.6"/>
+
+        <!-- Annotation labels for euclidean vs perpendicular -->
+        <text x="380" y="152" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6">D euclidienne = 390</text>
+        <text x="380" y="330" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6">D euclidienne = 390</text>
+
+        <!-- Annotation box -->
+        <g>
+          <rect x="60" y="470" width="560" height="48" rx="8" fill="rgb(10, 70, 50)" stroke="rgb(30, 160, 110)" stroke-width="0.5"/>
+          <text x="340" y="491" text-anchor="middle" fill="rgb(180, 240, 210)" font-size="14" font-weight="500">La solution</text>
+          <text x="340" y="509" text-anchor="middle" fill="rgb(30, 160, 110)" font-size="11">La distance perpendiculaire est identique pour un mur plat → pas de fisheye</text>
+        </g>
+      </svg>
+      <div class="diagram-caption">Correction : la distance perpendiculaire (projetée sur <code>dir</code>) est identique pour tous les rayons frappant un mur plat.</div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ -->
+  <!-- ÉTAPE 5 : DESSIN -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <section id="etape5">
+    <h2>Étape 5 : Dessiner à l'écran (Théorème de Thalès / Optique)</h2>
+    <p>Nous avons maintenant notre <code>perpWallDist</code> (une valeur continue <code>float</code>) corrigée. Il ne reste plus qu'à transposer cette distance en pixels sur notre écran 2D. Comme un écran ne gère pas les "demi-pixels", nous devons revenir à des valeurs discrètes (<code>int</code>).</p>
+    <p>C'est le principe de la perspective classique : plus un objet est loin, plus il apparaît petit (inversement proportionnel).</p>
+    <ol>
+      <li><strong>Calcul de la hauteur de ligne (<code>lineHeight</code>, casté en <code>int</code>) :</strong>
+        <code class="formula">lineHeight = (int)(screenHeight / perpWallDist)</code>
+        <span class="note">(On peut y ajouter un facteur d'échelle dépendant de la résolution pour ajuster le ratio).</span>
+      </li>
+      <li><strong>Calcul du point de départ et de fin (<code>drawStart</code>, <code>drawEnd</code>, castés en <code>int</code>) :</strong>
+        <p>On veut centrer cette ligne sur l'horizon de l'écran (le milieu vertical).</p>
+        <code class="formula">drawStart = -lineHeight / 2 + screenHeight / 2</code>
+        <p class="note">(Si <code>drawStart &lt; 0</code>, on le plafonne à 0 car on ne peut pas dessiner en dehors de l'écran).</p>
+        <code class="formula">drawEnd = lineHeight / 2 + screenHeight / 2</code>
+        <p class="note">(Même chose si <code>drawEnd &gt;= screenHeight</code>).</p>
+      </li>
+      <li><strong>Dessin :</strong>
+        <p>Pour la colonne discrète <code>x</code> actuelle de notre écran, on trace une ligne verticale de pixels de la couleur du mur allant de l'index y <code>drawStart</code> au pixel y <code>drawEnd</code>.</p>
+      </li>
+    </ol>
+    <p>La boucle principale recommence ensuite pour le pixel entier <code>x + 1</code>, et ainsi de suite jusqu'à avoir rempli l'écran entier. La frame est finie, le temps se défige, on lit les inputs du joueur, et on recommence !</p>
+  </section>
+
+</main>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!-- SCRIPTS -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<script>
+// ─── Ray Direction Widget ───────────────────────────────
+(function() {
+  const PX = 340, PY = 360;
+  const DIR_LEN = 200;
+  const PLANE_HALF = 170;
+  const planeY_vis = PY - DIR_LEN;
+
+  const gh = document.getElementById('ghost-rays');
+  for (let i = -10; i <= 10; i++) {
+    const cx = i / 10;
+    const tx = PX + PLANE_HALF * cx;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', PX);
+    line.setAttribute('y1', PY);
+    line.setAttribute('x2', tx);
+    line.setAttribute('y2', planeY_vis);
+    line.setAttribute('stroke', 'var(--t)');
+    line.setAttribute('stroke-width', '1');
+    gh.appendChild(line);
+  }
+
+  window.updateRayDir = function(v) {
+    const cameraX = v / 100;
+    document.getElementById('cx-val').textContent = cameraX.toFixed(2);
+    const targetX = PX + PLANE_HALF * cameraX;
+    const targetY = planeY_vis;
+    document.getElementById('ray-line').setAttribute('x2', targetX);
+    document.getElementById('ray-line').setAttribute('y2', targetY);
+    const pc = document.getElementById('plane-comp');
+    pc.setAttribute('x1', PX);
+    pc.setAttribute('x2', targetX);
+    pc.style.display = Math.abs(cameraX) < 0.02 ? 'none' : '';
+    document.getElementById('plane-dot').setAttribute('cx', targetX);
+    const lbl = document.getElementById('lbl-point');
+    lbl.setAttribute('x', targetX);
+    lbl.textContent = 'cameraX = ' + cameraX.toFixed(2);
+    document.getElementById('formula').textContent = 'rayDir = dir + plane × ' + cameraX.toFixed(2);
+    const f2 = document.getElementById('formula2');
+    if (Math.abs(cameraX) < 0.02) f2.textContent = '→ le rayon part droit dans la direction dir (centre de l\'écran)';
+    else if (cameraX > 0) f2.textContent = '→ rayon dévié vers la droite du plan';
+    else f2.textContent = '→ rayon dévié vers la gauche du plan';
+  };
+  window.updateRayDir(33);
+})();
+
+// ─── Interactive DDA Canvas ─────────────────────────────
+(function() {
+  const canvas = document.getElementById('dda-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', () => { resize(); draw(); });
+
+  const COLS = 8, ROWS = 8;
+  const map = [
+    [1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,1],
+    [1,0,0,1,1,0,0,1],
+    [1,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,1,1],
+    [1,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1],
+  ];
+
+  const playerPos = { x: 2.3, y: 5.5 };
+  let rayAngleDeg = 62;
+  let ddaSteps = [];
+  let currentStep = 0;
+  let hitResult = null;
+  let autoInterval = null;
+
+  function computeDDA() {
+    const angle = rayAngleDeg * Math.PI / 180;
+    const rayDirX = Math.cos(angle);
+    const rayDirY = -Math.sin(angle); // flip Y for screen coords (up = negative)
+    let mapX = Math.floor(playerPos.x);
+    let mapY = Math.floor(playerPos.y);
+    const deltaDistX = Math.abs(1 / rayDirX);
+    const deltaDistY = Math.abs(1 / rayDirY);
+    const stepX = rayDirX >= 0 ? 1 : -1;
+    const stepY = rayDirY >= 0 ? 1 : -1;
+    let sideDistX, sideDistY;
+    if (rayDirX < 0) sideDistX = (playerPos.x - mapX) * deltaDistX;
+    else sideDistX = (mapX + 1 - playerPos.x) * deltaDistX;
+    if (rayDirY < 0) sideDistY = (playerPos.y - mapY) * deltaDistY;
+    else sideDistY = (mapY + 1 - playerPos.y) * deltaDistY;
+
+    const steps = [];
+    let hit = false;
+    let side = 0;
+    for (let i = 0; i < 30 && !hit; i++) {
+      let chosenAxis;
+      let sDX = sideDistX, sDY = sideDistY;
+      if (sideDistX < sideDistY) {
+        chosenAxis = 'x';
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        chosenAxis = 'y';
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+      }
+      const isWall = mapX >= 0 && mapX < COLS && mapY >= 0 && mapY < ROWS && map[mapY][mapX] > 0;
+      steps.push({
+        axis: chosenAxis,
+        mapX, mapY,
+        sideDistX: sDX, sideDistY: sDY,
+        isWall,
+        side,
+        deltaDistX, deltaDistY
+      });
+      if (isWall) hit = true;
+      if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) break;
+    }
+    return { steps, hit, side, rayDirX, rayDirY, stepX, stepY };
+  }
+
+  function resetDDA() {
+    const result = computeDDA();
+    ddaSteps = result.steps;
+    hitResult = result;
+    currentStep = 0;
+    if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+    draw();
+    updateInfo();
+  }
+
+  function draw() {
+    const w = canvas.width / dpr;
+    const h = canvas.height / dpr;
+    const cellW = Math.min((w - 40) / COLS, (h - 40) / ROWS);
+    const offsetX = (w - cellW * COLS) / 2;
+    const offsetY = (h - cellW * ROWS) / 2;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw grid cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = offsetX + c * cellW;
+        const y = offsetY + r * cellW;
+        if (map[r][c] > 0) {
+          ctx.fillStyle = 'rgba(250, 249, 245, 0.08)';
+          ctx.fillRect(x, y, cellW, cellW);
+        }
+      }
+    }
+
+    // Draw visited cells (up to currentStep)
+    for (let i = 0; i < currentStep && i < ddaSteps.length; i++) {
+      const s = ddaSteps[i];
+      const x = offsetX + s.mapX * cellW;
+      const y = offsetY + s.mapY * cellW;
+      if (s.isWall) {
+        ctx.fillStyle = 'rgba(226, 75, 74, 0.25)';
+      } else if (s.axis === 'x') {
+        ctx.fillStyle = 'rgba(142, 202, 230, 0.15)';
+      } else {
+        ctx.fillStyle = 'rgba(216, 90, 48, 0.15)';
+      }
+      ctx.fillRect(x, y, cellW, cellW);
+    }
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(250, 249, 245, 0.1)';
+    ctx.lineWidth = 0.5;
+    for (let c = 0; c <= COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(offsetX + c * cellW, offsetY);
+      ctx.lineTo(offsetX + c * cellW, offsetY + ROWS * cellW);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(offsetX, offsetY + r * cellW);
+      ctx.lineTo(offsetX + COLS * cellW, offsetY + r * cellW);
+      ctx.stroke();
+    }
+
+    // Wall outlines
+    ctx.strokeStyle = 'rgba(250, 249, 245, 0.2)';
+    ctx.lineWidth = 1.5;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (map[r][c] > 0) {
+          ctx.strokeRect(offsetX + c * cellW, offsetY + r * cellW, cellW, cellW);
+        }
+      }
+    }
+
+    // Ray line from player to current step endpoint
+    const px = offsetX + playerPos.x * cellW;
+    const py = offsetY + playerPos.y * cellW;
+
+    if (hitResult) {
+      const angle = rayAngleDeg * Math.PI / 180;
+      let rayLen = 0;
+      if (currentStep > 0 && currentStep <= ddaSteps.length) {
+        // Draw ray up to current step
+        const s = ddaSteps[currentStep - 1];
+        // Calculate cumulative sideDist for the last step
+        if (s.axis === 'x') {
+          rayLen = s.sideDistX;
+        } else {
+          rayLen = s.sideDistY;
+        }
+      } else if (currentStep === 0) {
+        rayLen = 2;
+      }
+
+      // Draw a long ray direction line (faint)
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(216, 90, 48, 0.15)';
+      ctx.lineWidth = 1;
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + Math.cos(angle) * cellW * 12, py - Math.sin(angle) * cellW * 12);
+      ctx.stroke();
+
+      // Draw ray to current progress
+      if (currentStep > 0) {
+        const endX = px + Math.cos(angle) * rayLen * cellW;
+        const endY = py - Math.sin(angle) * rayLen * cellW;
+        ctx.beginPath();
+        ctx.strokeStyle = '#D85A30';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.moveTo(px, py);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        // Arrow head
+        const headLen = 8;
+        const a = Math.atan2(-(endY - py), endX - px);
+        ctx.beginPath();
+        ctx.moveTo(endX, endY);
+        ctx.lineTo(endX - headLen * Math.cos(a - 0.4), endY + headLen * Math.sin(a - 0.4));
+        ctx.moveTo(endX, endY);
+        ctx.lineTo(endX - headLen * Math.cos(a + 0.4), endY + headLen * Math.sin(a + 0.4));
+        ctx.stroke();
+      }
+    }
+
+    // Player dot
+    ctx.beginPath();
+    ctx.fillStyle = '#534AB7';
+    ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Labels on visited cells
+    ctx.font = '10px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < currentStep && i < ddaSteps.length; i++) {
+      const s = ddaSteps[i];
+      const cx = offsetX + s.mapX * cellW + cellW / 2;
+      const cy = offsetY + s.mapY * cellW + cellW / 2;
+      ctx.fillStyle = s.isWall ? 'rgba(226, 75, 74, 0.8)' : 'rgba(250, 249, 245, 0.3)';
+      ctx.fillText(i + 1, cx, cy);
+    }
+
+    // Coordinate labels on edges
+    ctx.font = '9px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillStyle = 'rgba(250, 249, 245, 0.2)';
+    ctx.textBaseline = 'top';
+    for (let c = 0; c < COLS; c++) {
+      ctx.fillText(c, offsetX + c * cellW + cellW / 2, offsetY + ROWS * cellW + 4);
+    }
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    for (let r = 0; r < ROWS; r++) {
+      ctx.fillText(r, offsetX - 6, offsetY + r * cellW + cellW / 2);
+    }
+  }
+
+  function updateInfo() {
+    const info = document.getElementById('dda-info');
+    if (currentStep === 0) {
+      info.innerHTML = 'Position: (<span>' + playerPos.x.toFixed(1) + '</span>, <span>' + playerPos.y.toFixed(1) +
+        '</span>) — Angle: <span>' + rayAngleDeg + '°</span>. Cliquez <strong>Prochaine étape</strong> pour commencer.';
+    } else if (currentStep <= ddaSteps.length) {
+      const s = ddaSteps[currentStep - 1];
+      const comp = s.axis === 'x' ? 'sideDistX < sideDistY' : 'sideDistY ≤ sideDistX';
+      const action = s.axis === 'x'
+        ? 'Pas en X → mapX = ' + s.mapX
+        : 'Pas en Y → mapY = ' + s.mapY;
+      let wallNote = s.isWall ? ' — <span style="color:#E24B4A">MUR TOUCHÉ !</span> side = ' + s.side : '';
+      info.innerHTML = 'Étape <span>' + currentStep + '</span> : ' + comp +
+        ' → <span>' + action + '</span>' + wallNote;
+    }
+  }
+
+  window.ddaUpdateAngle = function(v) {
+    rayAngleDeg = parseInt(v);
+    document.getElementById('dda-angle-val').textContent = v + '°';
+    resetDDA();
+  };
+
+  window.ddaNextStep = function() {
+    if (currentStep < ddaSteps.length) {
+      currentStep++;
+      draw();
+      updateInfo();
+    }
+  };
+
+  window.ddaReset = function() {
+    resetDDA();
+  };
+
+  window.ddaAutoPlay = function() {
+    if (autoInterval) { clearInterval(autoInterval); autoInterval = null; return; }
+    resetDDA();
+    autoInterval = setInterval(() => {
+      if (currentStep < ddaSteps.length) {
+        currentStep++;
+        draw();
+        updateInfo();
+      } else {
+        clearInterval(autoInterval);
+        autoInterval = null;
+      }
+    }, 400);
+  };
+
+  resetDDA();
+})();
+</script>
+</body>
+</html>
