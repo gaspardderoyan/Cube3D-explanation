@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Comprendre le Raycasting 2.5D</title>
+  <title id="page-title" data-i18n="page-title">Comprendre le Raycasting 2.5D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #08011C;
-      --bg-subtle: #0E0829;
-      --bg-surface: #140E2E;
+      --bg: #100927;
+      --bg-subtle: #161036;
+      --bg-surface: #1D1743;
       --text: #FCF9F4;
       --text-dim: #C2C0B6;
       --text-muted: #9C9A92;
@@ -129,64 +129,55 @@
     }
 
     /* Math notes */
-    .math-toolbar {
-      position: sticky;
-      top: 1rem;
-      z-index: 4;
+    .top-controls {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      margin: 0 0 3rem;
-      padding: 0.9rem 1rem;
-      border: 1px solid rgba(216, 90, 48, 0.16);
-      border-radius: 12px;
-      background:
-        linear-gradient(180deg, rgba(20, 14, 46, 0.92), rgba(14, 8, 41, 0.9)),
-        rgba(8, 1, 28, 0.86);
-      backdrop-filter: blur(14px);
+      justify-content: flex-end;
+      gap: 0.7rem;
+      margin: 0 0 2.5rem;
     }
-    .math-toolbar-copy {
-      display: flex;
-      flex-direction: column;
-      gap: 0.12rem;
-    }
-    .math-toolbar-label {
-      font-size: 0.76rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #F0B49C;
-    }
-    .math-toolbar-status {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-    .math-toolbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.8rem;
-      flex-wrap: wrap;
-    }
-    #math-toggle-status {
-      font-size: 0.8rem;
-      color: var(--text-dim);
-    }
-    .math-toolbar button {
+    .top-control {
+      width: 2.9rem;
+      height: 2.9rem;
+      display: inline-grid;
+      place-items: center;
       font-family: var(--font-mono);
-      font-size: 0.8rem;
-      padding: 0.55rem 0.9rem;
-      background: rgba(216, 90, 48, 0.12);
-      color: #FFD4C3;
+      font-size: 1rem;
+      line-height: 1;
+      background:
+        linear-gradient(180deg, rgba(29, 23, 67, 0.94), rgba(22, 16, 54, 0.92)),
+        rgba(16, 9, 39, 0.88);
+      color: #FFDCCF;
       border: 1px solid rgba(216, 90, 48, 0.24);
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
     }
-    .math-toolbar button:hover {
+    .top-control:hover {
       background: rgba(216, 90, 48, 0.2);
       border-color: rgba(216, 90, 48, 0.4);
       color: var(--text);
+      transform: translateY(-1px);
+    }
+    .top-control:focus-visible {
+      outline: 2px solid rgba(216, 90, 48, 0.34);
+      outline-offset: 3px;
+    }
+    .locale-toggle {
+      width: 3.35rem;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .math-card {
@@ -449,13 +440,9 @@
       h1 { font-size: 1.3rem; }
       h2 { font-size: 1.1rem; }
       .legend { gap: 10px; }
-      .math-toolbar {
-        top: 0.75rem;
-        padding: 0.8rem 0.85rem;
-      }
-      .math-toolbar-actions {
-        width: 100%;
-        justify-content: space-between;
+      .top-controls {
+        gap: 0.55rem;
+        margin-bottom: 2rem;
       }
       .math-card-summary,
       .math-card-body {
@@ -471,43 +458,39 @@
 <body>
 <main>
 
+  <div class="top-controls" aria-label="Page controls">
+    <button id="math-toggle-all" class="top-control" type="button" aria-expanded="false" aria-label="Tout déplier les notes math" title="Tout déplier les notes math">∑</button>
+    <button id="locale-toggle" class="top-control locale-toggle" type="button" aria-label="Switch to English" title="Switch to English">EN</button>
+    <span id="math-toggle-status" class="sr-only" aria-live="polite">0/0 ouvertes</span>
+  </div>
+
   <!-- ═══════════════════════════════════════════════ -->
   <!-- TITLE -->
   <!-- ═══════════════════════════════════════════════ -->
-  <h1>Comprendre le Raycasting 2.5D : De la géométrie à l'écran</h1>
-  <p class="intro">Ce document détaille le fonctionnement d'un moteur de raycasting type Wolfenstein 3D. Le raycasting est une technique de rendu qui crée une illusion de 3D à partir d'une carte en 2D en lançant des rayons pour chaque colonne de pixels de l'écran.</p>
-  <div class="math-toolbar" aria-label="Contrôles des notes mathématiques">
-    <div class="math-toolbar-copy">
-      <span class="math-toolbar-label">Notes mathématiques</span>
-      <span class="math-toolbar-status">Repliées par défaut : formule visible, détail conceptuel sur demande.</span>
-    </div>
-    <div class="math-toolbar-actions">
-      <span id="math-toggle-status">0/0 ouvertes</span>
-      <button id="math-toggle-all" type="button">Tout déplier les notes math</button>
-    </div>
-  </div>
+  <h1 data-i18n="hero-title">Comprendre le Raycasting 2.5D : De la géométrie à l'écran</h1>
+  <p class="intro" data-i18n="hero-intro" data-i18n-mode="html">Ce document détaille le fonctionnement d'un moteur de raycasting type Wolfenstein 3D. Le raycasting est une technique de rendu qui crée une illusion de 3D à partir d'une carte en 2D en lançant des rayons pour chaque colonne de pixels de l'écran.</p>
 
   <!-- ═══════════════════════════════════════════════ -->
   <!-- PRÉAMBULE -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="preambule">
-    <h2>Préambule : Le temps figé de la "Game Loop"</h2>
-    <p>Avant de lancer le moindre rayon, il est crucial de comprendre dans quel contexte nous opérons. Le jeu tourne dans une boucle (la <em>Game Loop</em>). À un <strong>instant T précis</strong> (le calcul d'une unique <em>frame</em> ou image), <strong>le temps est figé</strong>. La position du joueur (<code>posX</code>, <code>posY</code>) et les vecteurs définissant sa vision (<code>dirX</code>, <code>dirY</code> et <code>planeX</code>, <code>planeY</code>) sont des constantes absolues.</p>
-    <p class="note">(Note : ce sont toutes des variables continues de type <code>float</code> ou <code>double</code> car le joueur se déplace librement dans le monde, pas de case en case).</p>
-    <p>Pendant toute la durée du rendu de cette image (le balayage de l'écran de gauche à droite), ces valeurs ne changent pas. Ce n'est qu'une fois l'image entièrement dessinée et affichée que le moteur va lire les entrées clavier/souris du joueur et mettre à jour sa position ou sa rotation pour la <em>prochaine</em> itération de la boucle.</p>
+    <h2 data-i18n="preamble-title">Préambule : Le temps figé de la "Game Loop"</h2>
+    <p data-i18n="preamble-p1" data-i18n-mode="html">Avant de lancer le moindre rayon, il est crucial de comprendre dans quel contexte nous opérons. Le jeu tourne dans une boucle (la <em>Game Loop</em>). À un <strong>instant T précis</strong> (le calcul d'une unique <em>frame</em> ou image), <strong>le temps est figé</strong>. La position du joueur (<code>posX</code>, <code>posY</code>) et les vecteurs définissant sa vision (<code>dirX</code>, <code>dirY</code> et <code>planeX</code>, <code>planeY</code>) sont des constantes absolues.</p>
+    <p class="note" data-i18n="preamble-note" data-i18n-mode="html">(Note : ce sont toutes des variables continues de type <code>float</code> ou <code>double</code> car le joueur se déplace librement dans le monde, pas de case en case).</p>
+    <p data-i18n="preamble-p2" data-i18n-mode="html">Pendant toute la durée du rendu de cette image (le balayage de l'écran de gauche à droite), ces valeurs ne changent pas. Ce n'est qu'une fois l'image entièrement dessinée et affichée que le moteur va lire les entrées clavier/souris du joueur et mettre à jour sa position ou sa rotation pour la <em>prochaine</em> itération de la boucle.</p>
     <details class="math-card math-note">
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 00</p>
-          <span class="math-card-chip">repère de base</span>
+          <span class="math-card-chip" data-i18n="note00-chip">repère de base</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">Frame figée = problème statique dans un repère affine local</h3>
+          <h3 class="math-card-title" data-i18n="note00-title">Frame figée = problème statique dans un repère affine local</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">frame_n : state = (pos, dir, plane) = constantes, x ∈ {0, ..., W - 1}</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note00-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -535,15 +518,15 @@
   <!-- ÉTAPE 1 : CAMÉRA ET RAYONS -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="etape1">
-    <h2>Étape 1 : Préparer la caméra et lancer les rayons</h2>
-    <p>Pour afficher notre vue, nous devons lancer un rayon pour chaque colonne de pixels de notre écran (par exemple, 320 rayons pour une résolution de 320×200).</p>
+    <h2 data-i18n="step1-title">Étape 1 : Préparer la caméra et lancer les rayons</h2>
+    <p data-i18n="step1-p1" data-i18n-mode="html">Pour afficher notre vue, nous devons lancer un rayon pour chaque colonne de pixels de notre écran (par exemple, 320 rayons pour une résolution de 320×200).</p>
 
-    <h3>Pourquoi utiliser un "Camera Plane" (Vecteurs) et pas des Angles (Scalaires) ?</h3>
-    <p>L'approche intuitive serait d'utiliser l'angle de vue du joueur (ex: 90°), de définir un champ de vision (FOV, ex: 60°), et de lancer des rayons de 60° à 120°. Pour chaque rayon, on utiliserait la trigonométrie : <code>rayDirX = cos(angle)</code> et <code>rayDirY = sin(angle)</code>.</p>
-    <p><strong>Le problème : Les performances.</strong> Les fonctions trigonométriques (<code>cos</code>, <code>sin</code>) sont très gourmandes en ressources de calcul. Les exécuter des centaines de fois par frame, 60 fois par seconde, était impossible sur les ordinateurs des années 90.</p>
-    <p><strong>La solution : L'algèbre linéaire (Vecteurs).</strong> On définit la vue avec deux vecteurs (composés de variables continues <code>float</code>) :</p>
+    <h3 data-i18n="step1-h3-camera">Pourquoi utiliser un "Camera Plane" (Vecteurs) et pas des Angles (Scalaires) ?</h3>
+    <p data-i18n="step1-p2" data-i18n-mode="html">L'approche intuitive serait d'utiliser l'angle de vue du joueur (ex: 90°), de définir un champ de vision (FOV, ex: 60°), et de lancer des rayons de 60° à 120°. Pour chaque rayon, on utiliserait la trigonométrie : <code>rayDirX = cos(angle)</code> et <code>rayDirY = sin(angle)</code>.</p>
+    <p data-i18n="step1-p3" data-i18n-mode="html"><strong>Le problème : Les performances.</strong> Les fonctions trigonométriques (<code>cos</code>, <code>sin</code>) sont très gourmandes en ressources de calcul. Les exécuter des centaines de fois par frame, 60 fois par seconde, était impossible sur les ordinateurs des années 90.</p>
+    <p data-i18n="step1-p4" data-i18n-mode="html"><strong>La solution : L'algèbre linéaire (Vecteurs).</strong> On définit la vue avec deux vecteurs (composés de variables continues <code>float</code>) :</p>
 
-    <ol>
+    <ol data-i18n="step1-list1" data-i18n-mode="html">
       <li>Le vecteur direction <code>dir</code> : Pointe droit devant le joueur.</li>
       <li>Le vecteur <code>plane</code> (le plan de caméra) : Toujours perpendiculaire à <code>dir</code>, il représente la surface de votre écran dans le monde 2D. Sa longueur détermine le FOV (plus il est long, plus le FOV est large).</li>
     </ol>
@@ -551,15 +534,15 @@
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 01</p>
-          <span class="math-card-chip">caméra et rayons</span>
+          <span class="math-card-chip" data-i18n="note01-chip">caméra et rayons</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">Le rayon est une combinaison linéaire dans la base caméra</h3>
+          <h3 class="math-card-title" data-i18n="note01-title">Le rayon est une combinaison linéaire dans la base caméra</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">cameraX = 2x / W - 1, rayDir(x) = dir + cameraX·plane, dir · plane = 0</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note01-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -602,7 +585,7 @@
         <text x="400" y="260" text-anchor="middle" fill="var(--s)" font-size="12">dirX = -1, dirY = 0</text>
         <text x="400" y="276" text-anchor="middle" fill="var(--s)" font-size="12">Player is looking left on the map</text>
       </svg>
-      <div class="diagram-caption">Le joueur et son vecteur de direction <code>dir</code> sur la carte 2D.</div>
+      <div class="diagram-caption" data-i18n="step1-cap1" data-i18n-mode="html">Le joueur et son vecteur de direction <code>dir</code> sur la carte 2D.</div>
     </div>
 
     <!-- DIAGRAM: part2 — Camera Plane -->
@@ -632,7 +615,7 @@
         <polyline points="330,200 330,210 320,210" fill="none" stroke="var(--s)" stroke-width="1"/>
         <text x="340" y="355" text-anchor="middle" fill="var(--s)" font-size="12">The plane is always perpendicular to dir. Its length (0.66) controls the FOV.</text>
       </svg>
-      <div class="diagram-caption">Le plan de caméra (<code>plane</code>) perpendiculaire à <code>dir</code>. Sa longueur contrôle le champ de vision.</div>
+      <div class="diagram-caption" data-i18n="step1-cap2" data-i18n-mode="html">Le plan de caméra (<code>plane</code>) perpendiculaire à <code>dir</code>. Sa longueur contrôle le champ de vision.</div>
     </div>
 
     <!-- DIAGRAM: schema1 — Complete Camera Setup with FOV -->
@@ -671,21 +654,21 @@
         <text x="420" y="150" text-anchor="middle" fill="var(--s)" font-size="12">≈ 66°</text>
         <text x="268" y="195" text-anchor="end" fill="var(--t)" font-size="12">cameraX = 0</text>
       </svg>
-      <div class="diagram-caption">Vue complète : position, direction, plan de caméra et cône de vision (FOV ≈ 66°).</div>
+      <div class="diagram-caption" data-i18n="step1-cap3" data-i18n-mode="html">Vue complète : position, direction, plan de caméra et cône de vision (FOV ≈ 66°).</div>
     </div>
 
-    <h3>La multiplication scalaire : <code>plane * cameraX</code></h3>
-    <p>Pour lancer un rayon, on balaie l'écran pixel par pixel sur l'axe X. On utilise un index <code>x</code> (une variable discrète, <code>int</code>, allant de <code>0</code> à <code>screenWidth - 1</code>).</p>
-    <p>On convertit ce pixel discret <code>x</code> en une coordonnée spatiale normalisée appelée <code>cameraX</code>. <strong><code>cameraX</code> est un nombre à virgule flottante</strong> (<code>float</code> ou <code>double</code>, donc une variable continue), qui va de <code>-1.0</code> (bord gauche de l'écran) à <code>+1.0</code> (bord droit), en passant par <code>0.0</code> (centre).</p>
-    <p>Pour trouver la direction exacte du rayon pour cette colonne <code>x</code>, on fait :</p>
+    <h3 data-i18n="step1-h3-scalar" data-i18n-mode="html">La multiplication scalaire : <code>plane * cameraX</code></h3>
+    <p data-i18n="step1-p5" data-i18n-mode="html">Pour lancer un rayon, on balaie l'écran pixel par pixel sur l'axe X. On utilise un index <code>x</code> (une variable discrète, <code>int</code>, allant de <code>0</code> à <code>screenWidth - 1</code>).</p>
+    <p data-i18n="step1-p6" data-i18n-mode="html">On convertit ce pixel discret <code>x</code> en une coordonnée spatiale normalisée appelée <code>cameraX</code>. <strong><code>cameraX</code> est un nombre à virgule flottante</strong> (<code>float</code> ou <code>double</code>, donc une variable continue), qui va de <code>-1.0</code> (bord gauche de l'écran) à <code>+1.0</code> (bord droit), en passant par <code>0.0</code> (centre).</p>
+    <p data-i18n="step1-p7" data-i18n-mode="html">Pour trouver la direction exacte du rayon pour cette colonne <code>x</code>, on fait :</p>
     <code class="formula">RayDir = dir + (plane * cameraX)</code>
-    <p>Que fait <code>plane * cameraX</code> ? C'est une <strong>multiplication par un scalaire</strong> (un nombre flottant). On prend le vecteur <code>plane</code> et on le met à l'échelle de façon continue :</p>
-    <ul>
+    <p data-i18n="step1-p8" data-i18n-mode="html">Que fait <code>plane * cameraX</code> ? C'est une <strong>multiplication par un scalaire</strong> (un nombre flottant). On prend le vecteur <code>plane</code> et on le met à l'échelle de façon continue :</p>
+    <ul data-i18n="step1-list2" data-i18n-mode="html">
       <li>Si on est au centre de l'écran (<code>cameraX = 0.0</code>) : <code>plane * 0.0 = 0.0</code>. Le rayon part exactement dans la direction <code>dir</code>.</li>
       <li>Si on est tout à droite (<code>cameraX = 1.0</code>) : on ajoute l'intégralité du vecteur <code>plane</code> à <code>dir</code>.</li>
       <li>Si on est à mi-chemin à gauche (<code>cameraX = -0.5</code>) : on inverse le sens du vecteur <code>plane</code> (à cause du <code>-</code>) et on réduit sa longueur de moitié.</li>
     </ul>
-    <p>On utilise ainsi une <em>portion</em> du plan pour cibler un point précis de l'écran virtuel. On vient de calculer la direction de notre rayon sans utiliser un seul sinus ou cosinus !</p>
+    <p data-i18n="step1-p9" data-i18n-mode="html">On utilise ainsi une <em>portion</em> du plan pour cibler un point précis de l'écran virtuel. On vient de calculer la direction de notre rayon sans utiliser un seul sinus ou cosinus !</p>
 
     <!-- DIAGRAM: part3 — cameraX Mapping -->
     <div class="diagram">
@@ -741,7 +724,7 @@
         </g>
         <text x="82" y="284" text-anchor="end" fill="var(--p)" font-size="14" font-weight="500">plane</text>
       </svg>
-      <div class="diagram-caption">Correspondance entre les pixels de l'écran (discret) et les coordonnées <code>cameraX</code> (continu) sur le plan de caméra.</div>
+      <div class="diagram-caption" data-i18n="step1-cap4" data-i18n-mode="html">Correspondance entre les pixels de l'écran (discret) et les coordonnées <code>cameraX</code> (continu) sur le plan de caméra.</div>
     </div>
 
     <!-- DIAGRAM: Interactive Ray Direction Widget -->
@@ -773,15 +756,15 @@
         <text class="ts" id="formula2" x="340" y="50" text-anchor="middle" fill="var(--s)"></text>
       </svg>
       <div class="ctrl">
-        <span>cameraX</span>
+        <span id="raydir-control-label">cameraX</span>
         <input type="range" id="cx-slider" min="-100" max="100" value="33" oninput="updateRayDir(this.value)">
         <span class="val" id="cx-val">0.33</span>
       </div>
       <div class="legend">
-        <span class="leg-dir">dir vector</span>
-        <span class="leg-plane">camera plane</span>
-        <span class="leg-ray">rayDir = dir + plane × cameraX</span>
-        <span class="leg-comp">plane × cameraX</span>
+        <span class="leg-dir" data-i18n="raydir-legend-dir">dir vector</span>
+        <span class="leg-plane" data-i18n="raydir-legend-plane">camera plane</span>
+        <span class="leg-ray" data-i18n="raydir-legend-ray">rayDir = dir + plane × cameraX</span>
+        <span class="leg-comp" data-i18n="raydir-legend-comp">plane × cameraX</span>
       </div>
     </div>
   </section>
@@ -790,27 +773,27 @@
   <!-- ÉTAPE 2 : FISHEYE -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="etape2">
-    <h2>Étape 2 : L'introduction du "Fisheye" (Effet œil de poisson)</h2>
-    <p>C'est précisément cette méthode de fanning (l'éventail de rayons créé par <code>dir + plane * cameraX</code>) qui <strong>introduit le problème du fisheye</strong>.</p>
-    <p>Imaginez le joueur face à un mur parfaitement droit.</p>
-    <ul>
+    <h2 data-i18n="step2-title">Étape 2 : L'introduction du "Fisheye" (Effet œil de poisson)</h2>
+    <p data-i18n="step2-p1" data-i18n-mode="html">C'est précisément cette méthode de fanning (l'éventail de rayons créé par <code>dir + plane * cameraX</code>) qui <strong>introduit le problème du fisheye</strong>.</p>
+    <p data-i18n="step2-p2">Imaginez le joueur face à un mur parfaitement droit.</p>
+    <ul data-i18n="step2-list1" data-i18n-mode="html">
       <li>Le rayon central (<code>cameraX = 0.0</code>) part tout droit et touche le mur à une distance <em>D</em>.</li>
       <li>Les rayons sur les bords (<code>cameraX = -1.0</code> ou <code>1.0</code>) partent en diagonale. Pour toucher ce même mur droit, ils doivent parcourir physiquement une distance plus longue (l'hypoténuse d'un triangle).</li>
     </ul>
-    <p>Si nous utilisions cette "vraie" distance (la distance euclidienne) pour dessiner nos murs, les murs sur les bords de l'écran nous paraîtraient plus éloignés. Un mur plat apparaîtrait alors bombé ou sphérique. C'est l'effet fisheye.</p>
+    <p data-i18n="step2-p3" data-i18n-mode="html">Si nous utilisions cette "vraie" distance (la distance euclidienne) pour dessiner nos murs, les murs sur les bords de l'écran nous paraîtraient plus éloignés. Un mur plat apparaîtrait alors bombé ou sphérique. C'est l'effet fisheye.</p>
     <details class="math-card math-note">
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 02</p>
-          <span class="math-card-chip">fisheye</span>
+          <span class="math-card-chip" data-i18n="note02-chip">fisheye</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">Le fisheye vient d'une mauvaise métrique, pas d'un mauvais mur</h3>
+          <h3 class="math-card-title" data-i18n="note02-title">Le fisheye vient d'une mauvaise métrique, pas d'un mauvais mur</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">d_perp = d_eucl · cos(θ), θ = angle(rayDir, dir), donc d_eucl &gt; d_perp si |θ| &gt; 0</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note02-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -843,38 +826,38 @@
         <mask id="imagine-text-gaps-93ibxe" maskUnits="userSpaceOnUse"><rect x="0" y="0" width="680" height="480" fill="white"/><rect x="47.893646240234375" y="214.02210998535156" width="64.10634994506836" height="21.75569725036621" fill="black" rx="2"/><rect x="58.076019287109375" y="231.9110107421875" width="53.92397689819336" height="19.111231803894043" fill="black" rx="2"/><rect x="532" y="225.91102600097656" width="28.594955444335938" height="19.111231803894043" fill="black" rx="2"/><rect x="458.3529052734375" y="207.91102600097656" width="23.29421901702881" height="19.111231803894043" fill="black" rx="2"/><rect x="294.8602600097656" y="203.9110107421875" width="90.27947998046875" height="19.111231803894043" fill="black" rx="2"/><rect x="330.17279052734375" y="127.91102600097656" width="79.65438842773438" height="19.111231803894043" fill="black" rx="2"/><rect x="330.17279052734375" y="317.9110107421875" width="79.65438842773438" height="19.111231803894043" fill="black" rx="2"/><rect x="23.37632179260254" y="315.9110107421875" width="60.62368392944336" height="19.111231803894043" fill="black" rx="2"/><rect x="0.7751059532165527" y="330.9110107421875" width="83.22489929199219" height="19.111231803894043" fill="black" rx="2"/><rect x="23.20513916015625" y="345.9110107421875" width="60.794864654541016" height="19.111231803894043" fill="black" rx="2"/><rect x="10.608511924743652" y="360.9110107421875" width="73.39149475097656" height="19.111231803894043" fill="black" rx="2"/><rect x="294.6271057128906" y="432.0221252441406" width="90.74579620361328" height="21.75569725036621" fill="black" rx="2"/><rect x="144.61270141601562" y="449.9110107421875" width="390.77459716796875" height="19.111231803894043" fill="black" rx="2"/></mask></defs>
         <line x1="160" y1="40" x2="160" y2="420" stroke="var(--p)" stroke-width="4" opacity="0.2"/>
         <rect x="120" y="40" width="40" height="380" fill="var(--p)" opacity="0.04"/>
-        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500">Mur plat</text>
-        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12">(réalité)</text>
+        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500" data-i18n="step2-svg-wall">Mur plat</text>
+        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12" data-i18n="step2-svg-reality">(réalité)</text>
         <circle cx="520" cy="230" r="8" fill="#534AB7"/>
         <text x="536" y="240" text-anchor="start" fill="var(--s)" font-size="12">pos</text>
         <line x1="520" y1="230" x2="420" y2="230" stroke="#534AB7" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-s2)"/>
         <text x="470" y="222" text-anchor="middle" fill="var(--s)" font-size="12">dir</text>
         <line x1="520" y1="230" x2="160" y2="230" stroke="#0F6E56" stroke-width="2" marker-end="url(#arrow-s2)"/>
         <circle cx="160" cy="230" r="5" fill="#0F6E56"/>
-        <text x="340" y="218" text-anchor="middle" fill="var(--s)" font-size="12">D centre = 360</text>
+        <text x="340" y="218" text-anchor="middle" fill="var(--s)" font-size="12" data-i18n="step2-svg-center-distance">D centre = 360</text>
         <line x1="520" y1="230" x2="160" y2="100" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-s2)" mask="url(#imagine-text-gaps-93ibxe)"/>
         <circle cx="160" cy="100" r="4" fill="#E24B4A"/>
-        <text x="370" y="142" text-anchor="middle" fill="var(--s)" font-size="12">D bord = 390</text>
+        <text x="370" y="142" text-anchor="middle" fill="var(--s)" font-size="12" data-i18n="step2-svg-edge-distance-top">D bord = 390</text>
         <line x1="520" y1="230" x2="160" y2="360" stroke="#E24B4A" stroke-width="1.5" marker-end="url(#arrow-s2)"/>
         <circle cx="160" cy="360" r="4" fill="#E24B4A"/>
-        <text x="370" y="332" text-anchor="middle" fill="var(--s)" font-size="12">D bord = 390</text>
+        <text x="370" y="332" text-anchor="middle" fill="var(--s)" font-size="12" data-i18n="step2-svg-edge-distance-bottom">D bord = 390</text>
         <line x1="520" y1="230" x2="160" y2="165" stroke="#F09595" stroke-width="1" opacity="0.5" mask="url(#imagine-text-gaps-93ibxe)"/>
         <circle cx="160" cy="165" r="3" fill="#F09595" opacity="0.6"/>
         <line x1="520" y1="230" x2="160" y2="295" stroke="#F09595" stroke-width="1" opacity="0.5"/>
         <circle cx="160" cy="295" r="3" fill="#F09595" opacity="0.6"/>
         <path d="M160,100 Q110,230 160,360" fill="none" stroke="#E24B4A" stroke-width="2" stroke-dasharray="6 4"/>
-        <text x="80" y="330" text-anchor="end" fill="var(--s)" font-size="12">Ce que le</text>
-        <text x="80" y="345" text-anchor="end" fill="var(--s)" font-size="12">joueur « voit »</text>
-        <text x="80" y="360" text-anchor="end" fill="var(--s)" font-size="12">avec dist.</text>
-        <text x="80" y="375" text-anchor="end" fill="var(--s)" font-size="12">euclidienne</text>
+        <text x="80" y="330" text-anchor="end" fill="var(--s)" font-size="12" data-i18n="step2-svg-see1">Ce que le</text>
+        <text x="80" y="345" text-anchor="end" fill="var(--s)" font-size="12" data-i18n="step2-svg-see2">joueur « voit »</text>
+        <text x="80" y="360" text-anchor="end" fill="var(--s)" font-size="12" data-i18n="step2-svg-see3">avec dist.</text>
+        <text x="80" y="375" text-anchor="end" fill="var(--s)" font-size="12" data-i18n="step2-svg-see4">euclidienne</text>
         <line x1="83" y1="340" x2="118" y2="310" stroke="var(--t)" stroke-width="0.5" stroke-dasharray="2 2" mask="url(#imagine-text-gaps-93ibxe)"/>
         <g>
           <rect x="60" y="430" width="560" height="40" rx="8" fill="rgb(113, 43, 19)" stroke="rgb(240, 153, 123)" stroke-width="0.5"/>
-          <text x="340" y="448" text-anchor="middle" fill="rgb(245, 196, 179)" font-size="14" font-weight="500">Le problème</text>
-          <text x="340" y="464" text-anchor="middle" fill="rgb(240, 153, 123)" font-size="11">Bords plus loin → mur rendu plus petit aux extrémités → effet bombé</text>
+          <text x="340" y="448" text-anchor="middle" fill="rgb(245, 196, 179)" font-size="14" font-weight="500" data-i18n="step2-svg-problem-title">Le problème</text>
+          <text x="340" y="464" text-anchor="middle" fill="rgb(240, 153, 123)" font-size="11" data-i18n="step2-svg-problem-body">Bords plus loin → mur rendu plus petit aux extrémités → effet bombé</text>
         </g>
       </svg>
-      <div class="diagram-caption">L'effet fisheye : les rayons diagonaux parcourent une distance euclidienne plus grande, déformant le mur plat.</div>
+      <div class="diagram-caption" data-i18n="step2-cap1">L'effet fisheye : les rayons diagonaux parcourent une distance euclidienne plus grande, déformant le mur plat.</div>
     </div>
   </section>
 
@@ -882,22 +865,22 @@
   <!-- ÉTAPE 3 : DDA -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="etape3">
-    <h2>Étape 3 : L'algorithme DDA (Chercher l'impact)</h2>
-    <p>Maintenant que nous avons la direction du rayon (<code>rayDirX</code>, <code>rayDirY</code>), nous devons avancer dans la carte (une grille 2D) pour trouver le premier mur. Nous utilisons le <strong>DDA (Digital Differential Analyzer)</strong>. Plutôt que d'avancer pas à pas (ce qui serait lent et imprécis), le DDA "saute" directement d'une intersection de la grille à la suivante.</p>
-    <p>Ici, la distinction entre continu et discret est primordiale, car on fait le pont entre un rayon géométrique (continu) et une grille de carte (discrète).</p>
+    <h2 data-i18n="step3-title">Étape 3 : L'algorithme DDA (Chercher l'impact)</h2>
+    <p data-i18n="step3-p1" data-i18n-mode="html">Maintenant que nous avons la direction du rayon (<code>rayDirX</code>, <code>rayDirY</code>), nous devons avancer dans la carte (une grille 2D) pour trouver le premier mur. Nous utilisons le <strong>DDA (Digital Differential Analyzer)</strong>. Plutôt que d'avancer pas à pas (ce qui serait lent et imprécis), le DDA "saute" directement d'une intersection de la grille à la suivante.</p>
+    <p data-i18n="step3-p2">Ici, la distinction entre continu et discret est primordiale, car on fait le pont entre un rayon géométrique (continu) et une grille de carte (discrète).</p>
     <details class="math-card math-note">
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 03</p>
-          <span class="math-card-chip">DDA</span>
+          <span class="math-card-chip" data-i18n="note03-chip">DDA</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">Le DDA compare deux suites monotones de temps d'intersection</h3>
+          <h3 class="math-card-title" data-i18n="note03-title">Le DDA compare deux suites monotones de temps d'intersection</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">ray(t) = pos + t·rayDir, Δt_x = 1 / |rayDirX|, Δt_y = 1 / |rayDirY|, min(sideDistX, sideDistY)</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note03-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -921,31 +904,31 @@
       </div>
     </details>
 
-    <h3>Les variables du DDA</h3>
-    <p><strong>Inputs (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
-    <ul>
+    <h3 data-i18n="step3-h3-vars">Les variables du DDA</h3>
+    <p data-i18n="step3-p3" data-i18n-mode="html"><strong>Inputs (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
+    <ul data-i18n="step3-list1" data-i18n-mode="html">
       <li><code>playerPosX</code>, <code>playerPosY</code> : Position de départ exacte.</li>
       <li><code>rayDirX</code>, <code>rayDirY</code> : Vecteur de direction du rayon.</li>
     </ul>
-    <p><strong>Variables internes de progression (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
-    <ul>
+    <p data-i18n="step3-p4" data-i18n-mode="html"><strong>Variables internes de progression (Espace continu — <code>float</code> ou <code>double</code>) :</strong></p>
+    <ul data-i18n="step3-list2" data-i18n-mode="html">
       <li><code>deltaDistX</code>, <code>deltaDistY</code> : La distance physique qu'un rayon doit parcourir pour traverser exactement <em>une</em> case entière de la grille en X ou en Y. Calculé via : <code>abs(1 / rayDirX)</code>.</li>
       <li><code>sideDistX</code>, <code>sideDistY</code> : La distance physique que le rayon doit parcourir depuis sa position actuelle pour atteindre la <em>prochaine</em> ligne verticale (X) ou horizontale (Y) de la grille.</li>
     </ul>
-    <p><strong>Variables de grille (Espace discret — <code>int</code>) :</strong></p>
-    <ul>
+    <p data-i18n="step3-p5" data-i18n-mode="html"><strong>Variables de grille (Espace discret — <code>int</code>) :</strong></p>
+    <ul data-i18n="step3-list3" data-i18n-mode="html">
       <li><code>mapX</code>, <code>mapY</code> : Les coordonnées strictes de la case de la grille où se trouve le rayon actuellement. (ex: la position <code>3.74</code> devient la case <code>3</code>).</li>
       <li><code>stepX</code>, <code>stepY</code> : La direction du pas sur la grille (+1 ou -1). Si <code>rayDirX</code> est positif, on avance vers la droite sur l'index de la grille (<code>stepX = 1</code>), sinon vers la gauche (<code>stepX = -1</code>).</li>
     </ul>
-    <p><strong>Outputs (Ce que le DDA va nous donner — Espace discret — <code>int</code>) :</strong></p>
-    <ul>
+    <p data-i18n="step3-p6" data-i18n-mode="html"><strong>Outputs (Ce que le DDA va nous donner — Espace discret — <code>int</code>) :</strong></p>
+    <ul data-i18n="step3-list4" data-i18n-mode="html">
       <li><code>mapX</code>, <code>mapY</code> : L'index de la case du tableau (la <em>map</em>) contenant le mur touché.</li>
       <li><code>side</code> : Un booléen ou entier (0 ou 1) indiquant si on a touché un côté vertical (mur Ouest/Est) ou horizontal (mur Nord/Sud).</li>
     </ul>
 
-    <h3>La boucle algorithmique</h3>
-    <p>Le code boucle tant qu'il n'a pas touché de mur (<code>hit == 0</code>) :</p>
-    <ol>
+    <h3 data-i18n="step3-h3-loop">La boucle algorithmique</h3>
+    <p data-i18n="step3-p7" data-i18n-mode="html">Le code boucle tant qu'il n'a pas touché de mur (<code>hit == 0</code>) :</p>
+    <ol data-i18n="step3-ol1" data-i18n-mode="html">
       <li><strong>Comparaison (<code>float</code>) :</strong> On regarde quelle est la prochaine ligne de grille la plus proche physiquement : <code>sideDistX</code> ou <code>sideDistY</code> ?</li>
       <li><strong>Saut (mélange <code>float</code> et <code>int</code>) :</strong> On saute vers la plus proche.
         <ul>
@@ -961,15 +944,15 @@
       <canvas id="dda-canvas" style="width:100%; height:460px;"></canvas>
       <div class="dda-info" id="dda-info">Cliquez sur <strong>Prochaine étape</strong> pour avancer dans l'algorithme DDA pas à pas.</div>
       <div class="diagram-controls">
-        <label>Angle du rayon :
+        <label><span id="dda-angle-copy" data-i18n="dda-angle-label">Angle du rayon :</span>
           <input type="range" id="dda-angle" min="0" max="360" value="62" oninput="ddaUpdateAngle(this.value)">
           <span class="val" id="dda-angle-val">62°</span>
         </label>
-        <button id="dda-step-btn" onclick="ddaNextStep()">Prochaine étape</button>
-        <button onclick="ddaReset()">Recommencer</button>
-        <button onclick="ddaAutoPlay()">▶ Auto</button>
+        <button id="dda-step-btn" onclick="ddaNextStep()" data-i18n="dda-step-btn">Prochaine étape</button>
+        <button id="dda-reset-btn" onclick="ddaReset()" data-i18n="dda-reset-btn">Recommencer</button>
+        <button id="dda-auto-btn" onclick="ddaAutoPlay()" data-i18n="dda-auto-btn">▶ Auto</button>
       </div>
-      <div class="diagram-caption">Mécanique du DDA : le rayon saute d'intersection en intersection. <span style="color:#8ECAE6">■</span> pas en X, <span style="color:#D85A30">■</span> pas en Y, <span style="color:#E24B4A">■</span> mur touché.</div>
+      <div class="diagram-caption" data-i18n="step3-cap1" data-i18n-mode="html">Mécanique du DDA : le rayon saute d'intersection en intersection. <span style="color:#8ECAE6">■</span> pas en X, <span style="color:#D85A30">■</span> pas en Y, <span style="color:#E24B4A">■</span> mur touché.</div>
     </div>
   </section>
 
@@ -977,26 +960,26 @@
   <!-- ÉTAPE 4 : CORRECTION FISHEYE -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="etape4">
-    <h2>Étape 4 : La correction du Fisheye</h2>
-    <p>Le DDA vient de s'arrêter. Nous savons exactement <em>quelle</em> case entière a été touchée (<code>mapX</code>, <code>mapY</code>) et sur <em>quel</em> côté (<code>side</code>). <strong>C'est à ce moment précis que nous allons corriger le fisheye.</strong></p>
-    <p>Plutôt que de calculer la longueur réelle (euclidienne) du rayon depuis le joueur jusqu'au mur, nous allons calculer la <strong>distance perpendiculaire</strong> (Perpendicular Wall Distance). C'est la distance projetée sur le vecteur de direction de la caméra (<code>dir</code>), annulant l'éventail causé par le <code>plane</code>.</p>
-    <p>On utilise la formule analytique suivante (si on a touché un côté X, <code>side == 0</code>) :</p>
+    <h2 data-i18n="step4-title">Étape 4 : La correction du Fisheye</h2>
+    <p data-i18n="step4-p1" data-i18n-mode="html">Le DDA vient de s'arrêter. Nous savons exactement <em>quelle</em> case entière a été touchée (<code>mapX</code>, <code>mapY</code>) et sur <em>quel</em> côté (<code>side</code>). <strong>C'est à ce moment précis que nous allons corriger le fisheye.</strong></p>
+    <p data-i18n="step4-p2" data-i18n-mode="html">Plutôt que de calculer la longueur réelle (euclidienne) du rayon depuis le joueur jusqu'au mur, nous allons calculer la <strong>distance perpendiculaire</strong> (Perpendicular Wall Distance). C'est la distance projetée sur le vecteur de direction de la caméra (<code>dir</code>), annulant l'éventail causé par le <code>plane</code>.</p>
+    <p data-i18n="step4-p3" data-i18n-mode="html">On utilise la formule analytique suivante (si on a touché un côté X, <code>side == 0</code>) :</p>
     <code class="formula">perpWallDist = (mapX - playerPosX + (1 - stepX) / 2) / rayDirX</code>
-    <p class="note">(Une formule similaire avec Y est utilisée si <code>side == 1</code>).</p>
-    <p><strong>Pourquoi ça marche ?</strong> Cette formule repasse dans le monde continu (<code>float</code>). Elle ne calcule pas la longueur de la ligne diagonale. Elle compte le nombre exact d'intersections de grille (les <code>int</code>) franchies, projette cette valeur sur l'axe X (ou Y) continu, puis la re-projette dans la direction de la caméra en divisant par <code>rayDirX</code>. Le résultat est une distance physique (<code>float</code>) parfaitement "droite", comme si le mur était mesuré par le rayon central de l'écran, peu importe où le rayon a tapé. Le fisheye est annulé.</p>
+    <p class="note" data-i18n="step4-note" data-i18n-mode="html">(Une formule similaire avec Y est utilisée si <code>side == 1</code>).</p>
+    <p data-i18n="step4-p4" data-i18n-mode="html"><strong>Pourquoi ça marche ?</strong> Cette formule repasse dans le monde continu (<code>float</code>). Elle ne calcule pas la longueur de la ligne diagonale. Elle compte le nombre exact d'intersections de grille (les <code>int</code>) franchies, projette cette valeur sur l'axe X (ou Y) continu, puis la re-projette dans la direction de la caméra en divisant par <code>rayDirX</code>. Le résultat est une distance physique (<code>float</code>) parfaitement "droite", comme si le mur était mesuré par le rayon central de l'écran, peu importe où le rayon a tapé. Le fisheye est annulé.</p>
     <details class="math-card math-note">
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 04</p>
-          <span class="math-card-chip">correction de profondeur</span>
+          <span class="math-card-chip" data-i18n="note04-chip">correction de profondeur</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">La formule résout l'intersection avec la frontière du mur, pas avec la case</h3>
+          <h3 class="math-card-title" data-i18n="note04-title">La formule résout l'intersection avec la frontière du mur, pas avec la case</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">perpWallDist = (mapX - posX + (1 - stepX) / 2) / rayDirX &nbsp; ou &nbsp; (mapY - posY + (1 - stepY) / 2) / rayDirY</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note04-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -1032,8 +1015,8 @@
         <!-- Wall -->
         <line x1="160" y1="40" x2="160" y2="420" stroke="var(--p)" stroke-width="4" opacity="0.2"/>
         <rect x="120" y="40" width="40" height="380" fill="var(--p)" opacity="0.04"/>
-        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500">Mur plat</text>
-        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12">(réalité)</text>
+        <text x="108" y="230" text-anchor="end" fill="var(--s)" font-size="14" font-weight="500" data-i18n="step4-svg-wall">Mur plat</text>
+        <text x="108" y="246" text-anchor="end" fill="var(--t)" font-size="12" data-i18n="step4-svg-reality">(réalité)</text>
 
         <!-- Player -->
         <circle cx="520" cy="230" r="8" fill="#534AB7"/>
@@ -1067,7 +1050,7 @@
         <!-- perpWallDist measurement line -->
         <line x1="160" y1="260" x2="520" y2="260" stroke="#0F6E56" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
         <text x="340" y="278" text-anchor="middle" fill="#0F6E56" font-size="13" font-weight="500">perpWallDist = 360</text>
-        <text x="340" y="295" text-anchor="middle" fill="var(--t)" font-size="11">identique pour les 3 rayons !</text>
+        <text x="340" y="295" text-anchor="middle" fill="var(--t)" font-size="11" data-i18n="step4-svg-identical">identique pour les 3 rayons !</text>
 
         <!-- Right-angle indicators -->
         <rect x="160" y="218" width="10" height="10" fill="none" stroke="#0F6E56" stroke-width="0.8" opacity="0.6"/>
@@ -1075,17 +1058,17 @@
         <rect x="148" y="350" width="10" height="10" fill="none" stroke="#0F6E56" stroke-width="0.8" opacity="0.6"/>
 
         <!-- Annotation labels for euclidean vs perpendicular -->
-        <text x="380" y="152" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6">D euclidienne = 390</text>
-        <text x="380" y="330" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6">D euclidienne = 390</text>
+        <text x="380" y="152" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6" data-i18n="step4-svg-eucl-top">D euclidienne = 390</text>
+        <text x="380" y="330" text-anchor="middle" fill="var(--t)" font-size="11" opacity="0.6" data-i18n="step4-svg-eucl-bottom">D euclidienne = 390</text>
 
         <!-- Annotation box -->
         <g>
           <rect x="60" y="470" width="560" height="48" rx="8" fill="rgb(10, 70, 50)" stroke="rgb(30, 160, 110)" stroke-width="0.5"/>
-          <text x="340" y="491" text-anchor="middle" fill="rgb(180, 240, 210)" font-size="14" font-weight="500">La solution</text>
-          <text x="340" y="509" text-anchor="middle" fill="rgb(30, 160, 110)" font-size="11">La distance perpendiculaire est identique pour un mur plat → pas de fisheye</text>
+          <text x="340" y="491" text-anchor="middle" fill="rgb(180, 240, 210)" font-size="14" font-weight="500" data-i18n="step4-svg-solution-title">La solution</text>
+          <text x="340" y="509" text-anchor="middle" fill="rgb(30, 160, 110)" font-size="11" data-i18n="step4-svg-solution-body">La distance perpendiculaire est identique pour un mur plat → pas de fisheye</text>
         </g>
       </svg>
-      <div class="diagram-caption">Correction : la distance perpendiculaire (projetée sur <code>dir</code>) est identique pour tous les rayons frappant un mur plat.</div>
+      <div class="diagram-caption" data-i18n="step4-cap1" data-i18n-mode="html">Correction : la distance perpendiculaire (projetée sur <code>dir</code>) est identique pour tous les rayons frappant un mur plat.</div>
     </div>
   </section>
 
@@ -1093,22 +1076,22 @@
   <!-- ÉTAPE 5 : DESSIN -->
   <!-- ═══════════════════════════════════════════════ -->
   <section id="etape5">
-    <h2>Étape 5 : Dessiner à l'écran (Théorème de Thalès / Optique)</h2>
-    <p>Nous avons maintenant notre <code>perpWallDist</code> (une valeur continue <code>float</code>) corrigée. Il ne reste plus qu'à transposer cette distance en pixels sur notre écran 2D. Comme un écran ne gère pas les "demi-pixels", nous devons revenir à des valeurs discrètes (<code>int</code>).</p>
-    <p>C'est le principe de la perspective classique : plus un objet est loin, plus il apparaît petit (inversement proportionnel).</p>
+    <h2 data-i18n="step5-title">Étape 5 : Dessiner à l'écran (Théorème de Thalès / Optique)</h2>
+    <p data-i18n="step5-p1" data-i18n-mode="html">Nous avons maintenant notre <code>perpWallDist</code> (une valeur continue <code>float</code>) corrigée. Il ne reste plus qu'à transposer cette distance en pixels sur notre écran 2D. Comme un écran ne gère pas les "demi-pixels", nous devons revenir à des valeurs discrètes (<code>int</code>).</p>
+    <p data-i18n="step5-p2">C'est le principe de la perspective classique : plus un objet est loin, plus il apparaît petit (inversement proportionnel).</p>
     <details class="math-card math-note">
       <summary class="math-card-summary">
         <div class="math-card-top">
           <p class="math-card-eyebrow">Note math 05</p>
-          <span class="math-card-chip">projection finale</span>
+          <span class="math-card-chip" data-i18n="note05-chip">projection finale</span>
         </div>
         <div class="math-card-head">
-          <h3 class="math-card-title">Le rendu fait une division perspective puis un recentrage écran</h3>
+          <h3 class="math-card-title" data-i18n="note05-title">Le rendu fait une division perspective puis un recentrage écran</h3>
           <span class="math-card-caret" aria-hidden="true">›</span>
         </div>
         <div class="math-card-formula">lineHeight = H / z, drawStart = H/2 - lineHeight/2, drawEnd = H/2 + lineHeight/2</div>
       </summary>
-      <div class="math-card-body">
+      <div class="math-card-body" data-i18n="note05-body" data-i18n-mode="html">
         <div class="math-card-grid">
           <div class="math-card-block">
             <span class="math-card-label">Concepts mobilisés</span>
@@ -1131,7 +1114,7 @@
         </div>
       </div>
     </details>
-    <ol>
+    <ol data-i18n="step5-ol1" data-i18n-mode="html">
       <li><strong>Calcul de la hauteur de ligne (<code>lineHeight</code>, casté en <code>int</code>) :</strong>
         <code class="formula">lineHeight = (int)(screenHeight / perpWallDist)</code>
         <span class="note">(On peut y ajouter un facteur d'échelle dépendant de la résolution pour ajuster le ratio).</span>
@@ -1147,7 +1130,7 @@
         <p>Pour la colonne discrète <code>x</code> actuelle de notre écran, on trace une ligne verticale de pixels de la couleur du mur allant de l'index y <code>drawStart</code> au pixel y <code>drawEnd</code>.</p>
       </li>
     </ol>
-    <p>La boucle principale recommence ensuite pour le pixel entier <code>x + 1</code>, et ainsi de suite jusqu'à avoir rempli l'écran entier. La frame est finie, le temps se défige, on lit les inputs du joueur, et on recommence !</p>
+    <p data-i18n="step5-p3" data-i18n-mode="html">La boucle principale recommence ensuite pour le pixel entier <code>x + 1</code>, et ainsi de suite jusqu'à avoir rempli l'écran entier. La frame est finie, le temps se défige, on lit les inputs du joueur, et on recommence !</p>
   </section>
 
 </main>
@@ -1156,6 +1139,61 @@
 <!-- SCRIPTS -->
 <!-- ═══════════════════════════════════════════════════════ -->
 <script>
+window.getPageLocale = function() {
+  return document.documentElement.lang === 'en' ? 'en' : 'fr';
+};
+
+window.PAGE_UI = {
+  fr: {
+    localeToggleLabel: 'EN',
+    localeToggleTitle: 'Passer en anglais',
+    mathExpand: 'Tout déplier les notes math',
+    mathCollapse: 'Tout replier les notes math',
+    mathStatus(openCount, total) {
+      return openCount + '/' + total + ' ouvertes';
+    },
+    rayCenter: '→ le rayon part droit dans la direction dir (centre de l\'écran)',
+    rayRight: '→ rayon dévié vers la droite du plan',
+    rayLeft: '→ rayon dévié vers la gauche du plan',
+    ddaStart(playerPos, angle) {
+      return 'Position: (<span>' + playerPos.x.toFixed(1) + '</span>, <span>' + playerPos.y.toFixed(1) +
+        '</span>) — Angle: <span>' + angle + '°</span>. Cliquez <strong>Prochaine étape</strong> pour commencer.';
+    },
+    ddaActionX(mapX) {
+      return 'Pas en X → mapX = ' + mapX;
+    },
+    ddaActionY(mapY) {
+      return 'Pas en Y → mapY = ' + mapY;
+    },
+    ddaWallHit: 'MUR TOUCHÉ !',
+    ddaStepPrefix: 'Étape'
+  },
+  en: {
+    localeToggleLabel: 'FR',
+    localeToggleTitle: 'Switch to French',
+    mathExpand: 'Expand all math notes',
+    mathCollapse: 'Collapse all math notes',
+    mathStatus(openCount, total) {
+      return openCount + '/' + total + ' open';
+    },
+    rayCenter: '→ the ray goes straight along dir (screen center)',
+    rayRight: '→ ray bends toward the right side of the plane',
+    rayLeft: '→ ray bends toward the left side of the plane',
+    ddaStart(playerPos, angle) {
+      return 'Position: (<span>' + playerPos.x.toFixed(1) + '</span>, <span>' + playerPos.y.toFixed(1) +
+        '</span>) — Angle: <span>' + angle + '°</span>. Click <strong>Next step</strong> to start.';
+    },
+    ddaActionX(mapX) {
+      return 'X step → mapX = ' + mapX;
+    },
+    ddaActionY(mapY) {
+      return 'Y step → mapY = ' + mapY;
+    },
+    ddaWallHit: 'WALL HIT!',
+    ddaStepPrefix: 'Step'
+  }
+};
+
 // ─── Ray Direction Widget ───────────────────────────────
 (function() {
   const PX = 340, PY = 360;
@@ -1194,9 +1232,10 @@
     lbl.textContent = 'cameraX = ' + cameraX.toFixed(2);
     document.getElementById('formula').textContent = 'rayDir = dir + plane × ' + cameraX.toFixed(2);
     const f2 = document.getElementById('formula2');
-    if (Math.abs(cameraX) < 0.02) f2.textContent = '→ le rayon part droit dans la direction dir (centre de l\'écran)';
-    else if (cameraX > 0) f2.textContent = '→ rayon dévié vers la droite du plan';
-    else f2.textContent = '→ rayon dévié vers la gauche du plan';
+    const ui = window.PAGE_UI[window.getPageLocale()];
+    if (Math.abs(cameraX) < 0.02) f2.textContent = ui.rayCenter;
+    else if (cameraX > 0) f2.textContent = ui.rayRight;
+    else f2.textContent = ui.rayLeft;
   };
   window.updateRayDir(33);
 })();
@@ -1442,17 +1481,15 @@
 
   function updateInfo() {
     const info = document.getElementById('dda-info');
+    const ui = window.PAGE_UI[window.getPageLocale()];
     if (currentStep === 0) {
-      info.innerHTML = 'Position: (<span>' + playerPos.x.toFixed(1) + '</span>, <span>' + playerPos.y.toFixed(1) +
-        '</span>) — Angle: <span>' + rayAngleDeg + '°</span>. Cliquez <strong>Prochaine étape</strong> pour commencer.';
+      info.innerHTML = ui.ddaStart(playerPos, rayAngleDeg);
     } else if (currentStep <= ddaSteps.length) {
       const s = ddaSteps[currentStep - 1];
       const comp = s.axis === 'x' ? 'sideDistX < sideDistY' : 'sideDistY ≤ sideDistX';
-      const action = s.axis === 'x'
-        ? 'Pas en X → mapX = ' + s.mapX
-        : 'Pas en Y → mapY = ' + s.mapY;
-      let wallNote = s.isWall ? ' — <span style="color:#E24B4A">MUR TOUCHÉ !</span> side = ' + s.side : '';
-      info.innerHTML = 'Étape <span>' + currentStep + '</span> : ' + comp +
+      const action = s.axis === 'x' ? ui.ddaActionX(s.mapX) : ui.ddaActionY(s.mapY);
+      let wallNote = s.isWall ? ' — <span style="color:#E24B4A">' + ui.ddaWallHit + '</span> side = ' + s.side : '';
+      info.innerHTML = ui.ddaStepPrefix + ' <span>' + currentStep + '</span> : ' + comp +
         ' → <span>' + action + '</span>' + wallNote;
     }
   }
@@ -1490,6 +1527,7 @@
     }, 400);
   };
 
+  window.ddaSyncLocale = updateInfo;
   resetDDA();
 })();
 
@@ -1504,11 +1542,13 @@
   function syncMathControls() {
     const openCount = notes.filter(note => note.open).length;
     const anyOpen = openCount > 0;
+    const ui = window.PAGE_UI[window.getPageLocale()];
+    const label = anyOpen ? ui.mathCollapse : ui.mathExpand;
 
-    toggleStatus.textContent = openCount + '/' + notes.length + ' ouvertes';
-    toggleAllButton.textContent = anyOpen
-      ? 'Tout replier les notes math'
-      : 'Tout déplier les notes math';
+    toggleStatus.textContent = ui.mathStatus(openCount, notes.length);
+    toggleAllButton.textContent = '∑';
+    toggleAllButton.setAttribute('aria-label', label);
+    toggleAllButton.setAttribute('title', label);
     toggleAllButton.setAttribute('aria-expanded', anyOpen ? 'true' : 'false');
   }
 
@@ -1524,7 +1564,318 @@
     note.addEventListener('toggle', syncMathControls);
   });
 
+  window.mathSyncLocale = syncMathControls;
   syncMathControls();
+})();
+
+// ─── Locale Toggle ─────────────────────────────────────
+(function() {
+  const localeToggle = document.getElementById('locale-toggle');
+  const storageKey = 'raycasting-locale';
+  const translatableElements = Array.from(document.querySelectorAll('[data-i18n]'));
+  const frenchContent = {};
+
+  translatableElements.forEach(element => {
+    const key = element.dataset.i18n;
+    const mode = element.dataset.i18nMode === 'html' ? 'innerHTML' : 'textContent';
+    frenchContent[key] = element[mode];
+  });
+
+  const englishContent = {
+    'page-title': 'Understanding 2.5D Raycasting',
+    'hero-title': 'Understanding 2.5D Raycasting: From Geometry to the Screen',
+    'hero-intro': `This document breaks down how a Wolfenstein 3D-style raycasting engine works. Raycasting is a rendering technique that creates a 3D illusion from a 2D map by casting one ray for each column of pixels on the screen.`,
+    'preamble-title': 'Preamble: The Frozen Time of the Game Loop',
+    'preamble-p1': `Before casting a single ray, it is crucial to understand the context we are working in. The game runs inside a loop (the <em>Game Loop</em>). At one <strong>precise instant T</strong> (the computation of a single <em>frame</em>), <strong>time is frozen</strong>. The player position (<code>posX</code>, <code>posY</code>) and the vectors that define the camera (<code>dirX</code>, <code>dirY</code> and <code>planeX</code>, <code>planeY</code>) are absolute constants.`,
+    'preamble-note': `(Note: these are all continuous variables of type <code>float</code> or <code>double</code> because the player moves freely through the world, not one cell at a time.)`,
+    'preamble-p2': `During the whole render of this frame (the sweep from the left side of the screen to the right), those values do not change. Only once the frame is fully drawn and displayed does the engine read keyboard or mouse input and update the position or rotation for the <em>next</em> loop iteration.`,
+    'note00-chip': 'base frame',
+    'note00-title': 'Frozen frame = a static problem in a local affine frame',
+    'note00-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Discrete time for rendering, continuous space for the camera.</li>
+            <li>Local affine frame: <code>pos + α·dir + β·plane</code>.</li>
+            <li>Frame invariants: every column shares the same camera state.</li>
+            <li>Discrete screen sampling through the column index <code>x</code>.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Mixing real world coordinates with integer grid indices.</li>
+            <li>Assuming the camera changes while the screen is scanned left to right.</li>
+            <li>Forgetting that each column samples the same state, not a different camera.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step1-title': 'Step 1: Set Up the Camera and Cast the Rays',
+    'step1-p1': `To display the view, we must cast one ray for every screen column (for example, 320 rays for a 320×200 resolution).`,
+    'step1-h3-camera': 'Why use a Camera Plane (Vectors) instead of Angles (Scalars)?',
+    'step1-p2': `The intuitive approach would be to use the player viewing angle (for example 90°), define a field of view (FOV, for example 60°), and cast rays from 60° to 120°. For each ray, we would use trigonometry: <code>rayDirX = cos(angle)</code> and <code>rayDirY = sin(angle)</code>.`,
+    'step1-p3': `<strong>The problem: performance.</strong> Trigonometric functions (<code>cos</code>, <code>sin</code>) are expensive to compute. Running them hundreds of times per frame, 60 times per second, was not viable on 1990s hardware.`,
+    'step1-p4': `<strong>The solution: linear algebra (vectors).</strong> We describe the view with two vectors (built from continuous <code>float</code> values):`,
+    'step1-list1': `
+      <li>The direction vector <code>dir</code>: it points straight ahead from the player.</li>
+      <li>The <code>plane</code> vector (the camera plane): always perpendicular to <code>dir</code>, it represents the surface of your screen inside the 2D world. Its length controls the FOV (the longer it is, the wider the FOV).</li>`,
+    'note01-chip': 'camera and rays',
+    'note01-title': 'A ray is a linear combination in the camera basis',
+    'note01-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Local 2D basis <code>(dir, plane)</code> instead of one absolute angle.</li>
+            <li>Lateral affine interpolation through <code>cameraX ∈ [-1, 1]</code>.</li>
+            <li>Orthogonality <code>dir · plane = 0</code> to define the virtual screen.</li>
+            <li>Field of view controlled by <code>FOV = 2·atan(|plane| / |dir|)</code>.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Thinking we interpolate angles when we actually interpolate directions.</li>
+            <li>Not seeing <code>plane</code> as the camera's lateral basis vector.</li>
+            <li>Forgetting that if <code>dir</code> changes norm, the apparent FOV changes too.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step1-cap1': `The player and the <code>dir</code> direction vector on the 2D map.`,
+    'step1-cap2': `The camera plane (<code>plane</code>) perpendicular to <code>dir</code>. Its length controls the field of view.`,
+    'step1-cap3': `Full view: position, direction, camera plane, and field of view (FOV ≈ 66°).`,
+    'step1-h3-scalar': `Scalar multiplication: <code>plane * cameraX</code>`,
+    'step1-p5': `To cast one ray, we sweep across the screen pixel by pixel on the X axis. We use an index <code>x</code> (a discrete <code>int</code>, ranging from <code>0</code> to <code>screenWidth - 1</code>).`,
+    'step1-p6': `We convert that discrete pixel <code>x</code> into a normalized spatial coordinate called <code>cameraX</code>. <strong><code>cameraX</code> is a floating-point value</strong> (<code>float</code> or <code>double</code>, so a continuous variable), ranging from <code>-1.0</code> (left edge of the screen) to <code>+1.0</code> (right edge), passing through <code>0.0</code> (the center).`,
+    'step1-p7': `To find the exact ray direction for this column <code>x</code>, we compute:`,
+    'step1-p8': `What does <code>plane * cameraX</code> do? It is a <strong>scalar multiplication</strong> (by a floating-point value). We take the <code>plane</code> vector and scale it continuously:`,
+    'step1-list2': `
+      <li>If we are at the screen center (<code>cameraX = 0.0</code>): <code>plane * 0.0 = 0.0</code>. The ray goes exactly in the <code>dir</code> direction.</li>
+      <li>If we are fully to the right (<code>cameraX = 1.0</code>): we add the full <code>plane</code> vector to <code>dir</code>.</li>
+      <li>If we are halfway to the left (<code>cameraX = -0.5</code>): we reverse the <code>plane</code> direction (because of the <code>-</code>) and cut its length in half.</li>`,
+    'step1-p9': `This way, we use a <em>portion</em> of the plane to target one precise point on the virtual screen. We just computed a ray direction without calling a single sine or cosine.`,
+    'step1-cap4': `Mapping between screen pixels (discrete) and <code>cameraX</code> coordinates (continuous) on the camera plane.`,
+    'step2-title': 'Step 2: Introducing Fisheye',
+    'step2-p1': `It is exactly this fanning method (the spread of rays created by <code>dir + plane * cameraX</code>) that <strong>introduces the fisheye problem</strong>.`,
+    'step2-p2': 'Imagine the player facing a perfectly straight wall.',
+    'step2-list1': `
+      <li>The center ray (<code>cameraX = 0.0</code>) goes straight ahead and hits the wall at a distance <em>D</em>.</li>
+      <li>The rays near the edges (<code>cameraX = -1.0</code> or <code>1.0</code>) go diagonally. To hit the same straight wall, they must travel a longer physical distance (the hypotenuse of a triangle).</li>`,
+    'step2-p3': `If we used that "true" distance (the Euclidean distance) to draw walls, the walls at the screen edges would look farther away. A flat wall would then appear bulged or spherical. That is the fisheye effect.`,
+    'note02-title': 'Fisheye comes from the wrong metric, not the wrong wall',
+    'note02-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Euclidean path length versus projected depth along the view axis.</li>
+            <li>Scalar projection: only the component along <code>dir</code> should feed perspective.</li>
+            <li>Fisheye appears when you use radial distance instead of axial distance.</li>
+            <li>The key geometric factor is a cosine projection.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Looking for the mistake in the final drawing when it really comes from the distance metric.</li>
+            <li>Confusing "longer along the ray" with "deeper in camera space".</li>
+            <li>Forgetting that <code>θ</code> changes with <code>x</code>, so the error grows near the edges.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step2-svg-wall': 'Flat wall',
+    'step2-svg-reality': '(reality)',
+    'step2-svg-center-distance': 'Center D = 360',
+    'step2-svg-edge-distance-top': 'Edge D = 390',
+    'step2-svg-edge-distance-bottom': 'Edge D = 390',
+    'step2-svg-see1': 'What the',
+    'step2-svg-see2': 'player "sees"',
+    'step2-svg-see3': 'with Euclidean',
+    'step2-svg-see4': 'distance',
+    'step2-svg-problem-title': 'The problem',
+    'step2-svg-problem-body': 'Farther edges → smaller wall at the sides → bulged effect',
+    'step2-cap1': 'Fisheye effect: diagonal rays travel a larger Euclidean distance, which warps the flat wall.',
+    'step3-title': 'Step 3: The DDA Algorithm (Finding the Hit)',
+    'step3-p1': `Now that we know the ray direction (<code>rayDirX</code>, <code>rayDirY</code>), we must advance through the map (a 2D grid) to find the first wall. We use the <strong>DDA (Digital Differential Analyzer)</strong>. Instead of moving little by little (slow and imprecise), DDA jumps directly from one grid intersection to the next.`,
+    'step3-p2': 'Here, the distinction between continuous and discrete is essential, because we bridge a geometric ray (continuous) with a map grid (discrete).',
+    'note03-title': 'DDA compares two monotonic sequences of intersection times',
+    'note03-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Parametric line <code>ray(t)</code> in the plane.</li>
+            <li>Two families of intersections: vertical and horizontal grid lines.</li>
+            <li><code>deltaDist</code> is a parameter increment from one boundary to the next.</li>
+            <li>Continuous → discrete transition via <code>floor</code>, <code>stepX</code>, <code>stepY</code>.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Why the inverse of a component appears: we solve for an intersection time, not a raw length.</li>
+            <li>Why <code>sideDist</code> increases by <code>deltaDist</code>: we jump to the next boundary in the same family of lines.</li>
+            <li>Confusing the current cell with the actual boundary that was crossed.</li>
+            <li>Losing track of the sign inside <code>stepX</code> and <code>stepY</code>.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step3-h3-vars': 'The DDA Variables',
+    'step3-p3': `<strong>Inputs (Continuous space — <code>float</code> or <code>double</code>):</strong>`,
+    'step3-list1': `
+      <li><code>playerPosX</code>, <code>playerPosY</code>: the exact starting position.</li>
+      <li><code>rayDirX</code>, <code>rayDirY</code>: the ray direction vector.</li>`,
+    'step3-p4': `<strong>Internal progression variables (Continuous space — <code>float</code> or <code>double</code>):</strong>`,
+    'step3-list2': `
+      <li><code>deltaDistX</code>, <code>deltaDistY</code>: the physical distance a ray must travel to cross exactly <em>one</em> full grid cell in X or Y. Computed with <code>abs(1 / rayDirX)</code>.</li>
+      <li><code>sideDistX</code>, <code>sideDistY</code>: the physical distance the ray must travel from its current position to reach the <em>next</em> vertical (X) or horizontal (Y) grid line.</li>`,
+    'step3-p5': `<strong>Grid variables (Discrete space — <code>int</code>):</strong>`,
+    'step3-list3': `
+      <li><code>mapX</code>, <code>mapY</code>: the exact grid-cell coordinates where the ray currently is. (For example, position <code>3.74</code> becomes cell <code>3</code>.)</li>
+      <li><code>stepX</code>, <code>stepY</code>: the grid-step direction (+1 or -1). If <code>rayDirX</code> is positive, we move right in the grid index (<code>stepX = 1</code>), otherwise left (<code>stepX = -1</code>).</li>`,
+    'step3-p6': `<strong>Outputs (What DDA gives us — Discrete space — <code>int</code>):</strong>`,
+    'step3-list4': `
+      <li><code>mapX</code>, <code>mapY</code>: the index of the map cell containing the wall that was hit.</li>
+      <li><code>side</code>: a boolean or integer (0 or 1) telling us whether we hit a vertical side (west/east wall) or a horizontal side (north/south wall).</li>`,
+    'step3-h3-loop': 'The Algorithmic Loop',
+    'step3-p7': `The code loops until it hits a wall (<code>hit == 0</code>):`,
+    'step3-ol1': `
+      <li><strong>Comparison (<code>float</code>):</strong> We check which next grid line is physically closer: <code>sideDistX</code> or <code>sideDistY</code>?</li>
+      <li><strong>Jump (mix of <code>float</code> and <code>int</code>):</strong> We jump to the closest one.
+        <ul>
+          <li><em>If <code>sideDistX</code> is smaller</em>: the ray hits a vertical line first. We add <code>deltaDistX</code> to <code>sideDistX</code> (continuous), move the <code>mapX</code> index by one <code>stepX</code> (discrete), and record <code>side = 0</code> (discrete).</li>
+          <li><em>Otherwise</em>: the ray hits a horizontal line. We add <code>deltaDistY</code> to <code>sideDistY</code> (continuous), move <code>mapY</code> by one <code>stepY</code> (discrete), and record <code>side = 1</code> (discrete).</li>
+        </ul>
+      </li>
+      <li><strong>Check (<code>int</code>):</strong> We look inside the map array at the integer index <code>[mapX][mapY]</code>. Is there a wall (> 0)? If yes, we set <code>hit = 1</code> and the loop stops.</li>`,
+    'dda-angle-label': 'Ray angle:',
+    'dda-step-btn': 'Next step',
+    'dda-reset-btn': 'Reset',
+    'step3-cap1': `DDA mechanics: the ray jumps from one intersection to the next. <span style="color:#8ECAE6">■</span> X step, <span style="color:#D85A30">■</span> Y step, <span style="color:#E24B4A">■</span> wall hit.`,
+    'step4-title': 'Step 4: Correcting Fisheye',
+    'step4-p1': `DDA has just stopped. We now know exactly <em>which</em> whole cell was hit (<code>mapX</code>, <code>mapY</code>) and on <em>which</em> side (<code>side</code>). <strong>This is the exact moment when we correct fisheye.</strong>`,
+    'step4-p2': `Instead of computing the real Euclidean length of the ray from the player to the wall, we compute the <strong>perpendicular distance</strong> (Perpendicular Wall Distance). It is the distance projected onto the camera direction vector (<code>dir</code>), which removes the fan caused by <code>plane</code>.`,
+    'step4-p3': `We use the following analytic formula (if we hit an X side, <code>side == 0</code>):`,
+    'step4-note': `(A similar formula with Y is used if <code>side == 1</code>.)`,
+    'step4-p4': `<strong>Why does it work?</strong> This formula goes back into the continuous world (<code>float</code>). It does not compute the diagonal segment length. It counts the exact number of crossed grid intersections (the <code>int</code> values), projects that quantity onto the continuous X (or Y) axis, then reprojects it into camera space by dividing by <code>rayDirX</code>. The result is a perfectly "straight" physical distance (<code>float</code>), as if the wall were measured by the center ray, regardless of where the ray actually hit. Fisheye disappears.`,
+    'note04-chip': 'depth correction',
+    'note04-title': 'The formula solves the intersection with the wall boundary, not with the cell',
+    'note04-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Analytic solution of a ray / vertical-line or horizontal-line intersection.</li>
+            <li>The ray parameter <code>t</code> becomes the projected depth relevant to rendering.</li>
+            <li>The term <code>(1 - stepX) / 2</code> shifts back to the real boundary that was hit, depending on the step direction.</li>
+            <li>The <code>side == 0</code> or <code>side == 1</code> branch picks the right family of boundaries.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Understanding why we target a grid line instead of the center of the wall cell.</li>
+            <li>Seeing what the half-cell term does when <code>stepX</code> is <code>-1</code> or <code>+1</code>.</li>
+            <li>Confusing the ray parameter with the Euclidean segment length.</li>
+            <li>Forgetting that the formula changes depending on the last DDA crossing.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step4-svg-wall': 'Flat wall',
+    'step4-svg-reality': '(reality)',
+    'step4-svg-identical': 'same for all 3 rays!',
+    'step4-svg-eucl-top': 'Euclidean D = 390',
+    'step4-svg-eucl-bottom': 'Euclidean D = 390',
+    'step4-svg-solution-title': 'The solution',
+    'step4-svg-solution-body': 'Perpendicular distance is identical for a flat wall → no fisheye',
+    'step4-cap1': `Correction: the perpendicular distance (projected onto <code>dir</code>) is identical for every ray that hits a flat wall.`,
+    'step5-title': 'Step 5: Draw to the Screen (Thales / Optics)',
+    'step5-p1': `We now have our corrected <code>perpWallDist</code> (a continuous <code>float</code>). All that remains is to convert that distance into pixels on our 2D screen. Since a screen cannot draw "half pixels", we must go back to discrete values (<code>int</code>).`,
+    'step5-p2': 'This is the standard perspective principle: the farther an object is, the smaller it appears (inverse proportionality).',
+    'note05-chip': 'final projection',
+    'note05-title': 'Rendering applies a perspective divide, then recenters on screen',
+    'note05-body': `
+      <div class="math-card-grid">
+        <div class="math-card-block">
+          <span class="math-card-label">Concepts in play</span>
+          <ul class="math-card-list">
+            <li>Pinhole perspective / similar triangles: apparent size is inversely proportional to depth.</li>
+            <li><code>z = perpWallDist</code> is the only depth value consistent with the camera.</li>
+            <li>The vertical midpoint <code>H/2</code> acts as the reference horizon.</li>
+            <li>Final rasterization by casting to integers, then clipping to the screen.</li>
+          </ul>
+        </div>
+        <div class="math-card-block">
+          <span class="math-card-label">Common sticking points</span>
+          <ul class="math-card-list">
+            <li>Why the relationship is reciprocal: doubling <code>z</code> halves the apparent size.</li>
+            <li>Why you must never reintroduce the Euclidean distance here.</li>
+            <li>When to add a scale factor or aspect ratio: only in projection, not inside DDA.</li>
+            <li>Why casting too early breaks visual stability.</li>
+          </ul>
+        </div>
+      </div>`,
+    'step5-ol1': `
+      <li><strong>Compute the line height (<code>lineHeight</code>, cast to <code>int</code>):</strong>
+        <code class="formula">lineHeight = (int)(screenHeight / perpWallDist)</code>
+        <span class="note">(You can add a resolution-dependent scale factor here to tune the aspect ratio.)</span>
+      </li>
+      <li><strong>Compute the start and end points (<code>drawStart</code>, <code>drawEnd</code>, cast to <code>int</code>):</strong>
+        <p>We want to center this line on the screen horizon (the vertical midpoint).</p>
+        <code class="formula">drawStart = -lineHeight / 2 + screenHeight / 2</code>
+        <p class="note">(If <code>drawStart &lt; 0</code>, clamp it to 0 because we cannot draw outside the screen.)</p>
+        <code class="formula">drawEnd = lineHeight / 2 + screenHeight / 2</code>
+        <p class="note">(Same idea if <code>drawEnd &gt;= screenHeight</code>.)</p>
+      </li>
+      <li><strong>Draw:</strong>
+        <p>For the current discrete screen column <code>x</code>, draw one vertical line of wall-colored pixels from y index <code>drawStart</code> to y pixel <code>drawEnd</code>.</p>
+      </li>`,
+    'step5-p3': `The main loop then starts again for the next full pixel <code>x + 1</code>, and so on until the whole screen is filled. The frame is done, time unfreezes, we read player input, and we begin again.`
+  };
+
+  function applyLocaleContent(locale) {
+    translatableElements.forEach(element => {
+      const key = element.dataset.i18n;
+      const mode = element.dataset.i18nMode === 'html' ? 'innerHTML' : 'textContent';
+      const content = locale === 'en' && Object.prototype.hasOwnProperty.call(englishContent, key)
+        ? englishContent[key]
+        : frenchContent[key];
+      element[mode] = content;
+    });
+  }
+
+  function syncLocaleButton(locale) {
+    const ui = window.PAGE_UI[locale];
+    localeToggle.textContent = ui.localeToggleLabel;
+    localeToggle.setAttribute('aria-label', ui.localeToggleTitle);
+    localeToggle.setAttribute('title', ui.localeToggleTitle);
+  }
+
+  window.setPageLocale = function(locale) {
+    const normalizedLocale = locale === 'en' ? 'en' : 'fr';
+    document.documentElement.lang = normalizedLocale;
+    applyLocaleContent(normalizedLocale);
+    syncLocaleButton(normalizedLocale);
+    localStorage.setItem(storageKey, normalizedLocale);
+
+    if (typeof window.updateRayDir === 'function') {
+      window.updateRayDir(document.getElementById('cx-slider').value);
+    }
+    if (typeof window.ddaSyncLocale === 'function') {
+      window.ddaSyncLocale();
+    }
+    if (typeof window.mathSyncLocale === 'function') {
+      window.mathSyncLocale();
+    }
+  };
+
+  localeToggle.addEventListener('click', function() {
+    window.setPageLocale(window.getPageLocale() === 'fr' ? 'en' : 'fr');
+  });
+
+  const savedLocale = localStorage.getItem(storageKey);
+  window.setPageLocale(savedLocale === 'en' ? 'en' : window.getPageLocale());
 })();
 </script>
 </body>
